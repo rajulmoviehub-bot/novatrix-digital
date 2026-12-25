@@ -36,13 +36,7 @@ Hosting capacity, storage, bandwidth, backups, SSL and uptime depend on the actu
 
 The frontend uses the Supabase project URL and publishable key in `index.html`. A publishable key is designed for browser use; never put a Supabase secret/service-role key in frontend code or GitHub.
 
-Run these SQL files in Supabase SQL Editor in this order:
-
-1. `supabase/migrations/20261225_order_tracking.sql`
-2. `supabase/migrations/20261225_complete_order_workflow.sql`
-3. `supabase/migrations/20261225_hosting_renewal_automation.sql`
-
-The first migration creates the orders table and customer access policies. The second adds workflow statuses, order history, notifications, notification read RPC, admin policies and hosting launch/renewal date columns. In the admin order panel, record the actual website launch date; the dashboard calculates the three-month free-hosting end/renewal due date and displays it to the customer. If the table was already created manually, the migrations use `IF NOT EXISTS` for the table/columns where appropriate.
+For a single setup, open `supabase/NOVATRIX_COMPLETE_SETUP.sql`, copy the entire file into Supabase SQL Editor and run it once. It combines the orders table, customer/admin access policies, order status history, notifications, refund-policy acceptance and hosting renewal automation. The database trigger calculates the free period end (the day before the 3-month anniversary), renewal due date and normal hosting renewal price when the admin records the actual website launch date. For daily renewal-status refresh, enable pg_cron in Supabase and use the schedule comment at the bottom of the hosting-renewal migration section. Invoice delivery still needs an email/SMS provider.
 
 To grant the admin dashboard role to the intended admin account, run this in Supabase SQL Editor after confirming the account exists:
 
