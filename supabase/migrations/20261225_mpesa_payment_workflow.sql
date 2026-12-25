@@ -35,7 +35,7 @@ declare policy_row record;
 begin
   for policy_row in
     select polname from pg_policy
-    where polrelid = 'public.orders'::regclass and polcmd = 'a'
+    where polrelid = 'public.orders'::regclass and polcmd in ('a','*')
   loop
     execute format('drop policy %I on public.orders', policy_row.polname);
   end loop;
