@@ -6,6 +6,7 @@ function config() {
   const base = env === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
   const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","DARAJA_CALLBACK_URL","SUPABASE_URL"];
   const missing = required.filter(name => !process.env[name]);
+  if (!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
   return { base, missing };
 }
 function eatTimestamp() {
