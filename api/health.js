@@ -7,10 +7,11 @@ module.exports = async function handler(req, res) {
   const has = name => Boolean(process.env[name]);
   const supabaseSecret = has("SUPABASE_SECRET_KEY") || has("SUPABASE_SERVICE_ROLE_KEY");
   const darajaRequired = [
-    "DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE",
+    "DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET",
     "DARAJA_PASSKEY","DARAJA_CALLBACK_URL"
   ];
   const missingDaraja = darajaRequired.filter(name => !has(name));
+  if (!(has("DARAJA_SHORTCODE") || has("DARAJA_TILL_NUMBER") || has("DARAJA_BUSINESS_SHORT_CODE"))) missingDaraja.push("DARAJA_SHORTCODE or DARAJA_TILL_NUMBER");
   const checks = {
     supabaseBrowser: has("SUPABASE_URL") && (has("SUPABASE_PUBLISHABLE_KEY") || has("SUPABASE_ANON_KEY")),
     secureOrderApi: has("SUPABASE_URL") && supabaseSecret && (has("SUPABASE_PUBLISHABLE_KEY") || has("SUPABASE_ANON_KEY")),
