@@ -110,8 +110,6 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
  if(!supabaseClient){note.textContent="Order service unavailable. Try again later.";return}
  const {data:{user}}=await supabaseClient.auth.getUser();
  if(!user){note.textContent="Please register or sign in before submitting an order. Your order will be linked to your account.";document.getElementById("account").scrollIntoView({behavior:"smooth"});return}
- const items=cartItems.map(x=>x.name+" × "+x.qty+(x.unitKes?" — KSh "+x.unitKes+" each":" — included free now / price to be confirmed")+(x.details?" ("+x.details+")":"")).join("; ");
- const hostingItem=cartItems.find(x=>x.kind==="hosting");
   note.textContent="Saving your order securely…";
  const createResponse=await fetch("/api/orders/create",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await supabaseClient.auth.getSession()).data.session?.access_token},body:JSON.stringify({
   country,customer_name:name,customer_email:email,phone,currency:currentCurrency,
