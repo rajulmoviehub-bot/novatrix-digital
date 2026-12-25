@@ -11,7 +11,8 @@ Responsive NOVATRIX DIGITAL agency website, deployed through Vercel from the `ma
 - Optional logo design and other add-ons.
 - Shopping cart with quantity editing, item removal and automatic total calculation.
 - Domain registration quote requests; domains are not registered automatically.
-- Supabase Auth integration and customer order submission to `public.orders`.
+- Supabase Auth integration and server-side order creation with catalogue-based price validation.
+- M-Pesa STK Push backend with callback verification using Daraja STK Query before an order can become paid.
 - Customer order tracking, notifications and an admin order-status panel (requires the SQL migration and trusted admin role).
 - NOVATRIX AI chat endpoint at `/api/chat`.
 - WhatsApp contact link: https://wa.me/zafaracadem?s=t
@@ -30,7 +31,7 @@ The first three months of Starter hosting are included at no charge from the act
 
 **Important billing limitation:** recurring automatic charges are not connected. The site must not claim that a card or mobile wallet will be charged automatically. Send customers the renewal price and due date and collect renewal payment manually until an approved recurring-payment provider, backend billing flow and customer consent are implemented.
 
-Hosting capacity, storage, bandwidth, backups, SSL and uptime depend on the actual hosting provider and must be confirmed before taking hosting orders. The frontend currently records the hosting choice but does not provision hosting automatically.
+Hosting capacity, storage, bandwidth, backups, SSL and uptime depend on the actual hosting provider and must be confirmed before taking hosting orders. The website records hosting choice, free-month entitlement and renewal schedule, but does not provision hosting automatically. A real hosting provider account/API and capacity limits must be selected and configured.
 
 ## Required Supabase setup
 
@@ -55,13 +56,20 @@ Then sign out and sign back in so the refreshed session contains the admin role.
 Set these under Vercel → Project → Settings → Environment Variables:
 
 - `OPENAI_API_KEY` — required for NOVATRIX AI replies.
+- `SUPABASE_URL` — `https://xftlygsljcpuzypaxjdq.supabase.co`.
+- `SUPABASE_PUBLISHABLE_KEY` — your Supabase browser-safe publishable key (or `SUPABASE_ANON_KEY`).
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only Supabase secret/service-role key. Never use this in browser code or GitHub.
+- `DARAJA_ENV` — set to `sandbox` while testing; use `production` only after Safaricom approves live credentials.
+- `DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORTCODE`, `DARAJA_PASSKEY` — Safaricom Daraja app credentials and shortcode.
+- `DARAJA_CALLBACK_URL` — `https://novatrix-digital-seven.vercel.app/api/mpesa/callback` after the domain is live.
+- `DARAJA_TRANSACTION_TYPE` — optional; defaults to `CustomerPayBillOnline`. Use the correct value for your Paybill or Till setup.
 
 Do not paste the key into GitHub, the browser, or a public chat. API usage may incur charges. Redeploy after adding or changing environment variables.
 
 ## Payment, domain and hosting limitations
 
-- M-Pesa STK Push and trusted Daraja callback verification are not implemented. Orders are saved with `payment_pending`; the website must never mark an order paid until a trusted server verifies the payment.
-- Automatic recurring hosting billing is not implemented. Renewal amount and due status can be calculated by the database; automatic invoice delivery needs a configured email/SMS provider. No automatic M-Pesa/card deduction is enabled.
+- M-Pesa STK Push and callback verification code is present in `api/mpesa/`. It is not live until all Daraja and Supabase server environment variables are configured in Vercel and the callback URL is registered with Safaricom. The callback checks the transaction through Daraja STK Query and verifies amount/phone before setting `paid`.
+- Automatic recurring hosting billing is not implemented. Renewal dates and amounts are calculated; pg_cron can create in-site due notifications. Email/SMS invoice delivery needs a configured provider. No automatic M-Pesa/card deduction is enabled.
 - Hosting activation/provisioning is not connected.
 - Domain availability, final registration/renewal price, purchase and registration must be manually confirmed. A quote request does not reserve or register a domain.
 - Namecheap API access was not approved for the current account, so do not rely on live registrar API quotes. Use manual checks and confirm the final price with the customer before payment.
