@@ -28,7 +28,7 @@ async function accessToken(base) {
 async function db(path, method, body) {
   const base = process.env.SUPABASE_URL.replace(/\/$/, "");
   const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const headers = { apikey: key,  "Content-Type": "application/json" };
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
   if (body) headers.Prefer = "return=representation";
   const r = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text();
