@@ -187,7 +187,7 @@ function hostingRenewalSummary(o){
  const dueNow=new Date(o.hosting_renewal_due_at+"T00:00:00Z")<=new Date();
  const free=Number(o.hosting_free_months??3)>0;
  const period=free?"Free hosting through: "+(o.hosting_free_until||"pending"):"No free period on this standalone hosting order.";
- return "Activation/launch: "+o.hosting_launch_date+" · "+period+" · Renewal due: "+o.hosting_renewal_due_at+" · "+(dueNow?"RENEWAL DUE: ":"Upcoming renewal: ")+rate+" · Pay manually; no automatic deduction is enabled.";
+ return "Activation/launch: "+o.hosting_launch_date+" · "+period+" · Renewal due: "+o.hosting_renewal_due_at+" · "+(dueNow?"RENEWAL DUE: ":"Upcoming renewal: ")+rate+(o.hosting_last_payment_reference?" · Last payment reference: "+o.hosting_last_payment_reference:"")+" · Pay manually; no automatic deduction is enabled.";
 }
 async function loadMyOrders(){
  const el=document.getElementById("ordersList");
