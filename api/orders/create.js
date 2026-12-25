@@ -53,8 +53,9 @@ function normalizeItem(item) {
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow","POST"); return send(res,405,{error:"Method not allowed."}); }
-  const required = ["SUPABASE_URL","SUPABASE_SECRET_KEY"];
+  const required = ["SUPABASE_URL"];
   const missing = required.filter(key => !process.env[key]);
+  if (!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
   const publishable = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!publishable) missing.push("SUPABASE_PUBLISHABLE_KEY");
   if (missing.length) return send(res,503,{error:"Secure order service is not configured in Vercel.",missing});
