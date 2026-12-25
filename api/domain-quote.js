@@ -34,6 +34,34 @@ module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Use POST." });
   const required = ["NAMECHEAP_API_USER", "NAMECHEAP_API_KEY", "NAMECHEAP_USERNAME", "NAMECHEAP_CLIENT_IP"];
   if (required.some(k => !process.env[k])) return res.status(503).json({ error: "Live domain quotes are not configured yet. NOVATRIX must finish secure registrar API setup." });
+  const action = String((req.body && req.body.action) || "quote");
+  if (action === "extension-prices") {
+    try {
+      const pricingXml = await namecheap("namecheap.users.getPricing", {
+        ProductType: "DOMAIN", ActionName: "REGISTER"
+      });
+      const products = [...pricingXml.matchAll(/<Product\\b[^>]*>[\\s\\S]*?<\\/Product>/gi)];
+      const extensions = [];
+      for (const match of products) {
+        const block = match[0];
+        const name = attr(block.match(/<Product\\b[^>]*>/i)?.[0] || "", "Name").toLowerCase();
+        if (!name) continue;
+        const priceMatch = block.match(/<Price\\b(?=[^>]*\\bDuration="1")(?=[^>]*\\bDurationType="YEAR")[^>]*\\/?>(?:<\\/Price>)?/i);
+        if (!priceMatch) continue;
+        const base = Number(attr(priceMatch[0], "YourPrice") || attr(priceMatch[0], "Price"));
+        if (!Number.isFinite(base) || base <= 0) continue;
+        extensions.push({
+          extension: "." + name.replace(/^\\./, ""),
+          registrarPriceUsd: Number(base.toFixed(2)),
+          customerPriceUsd: Number((base + 2).toFixed(2))
+        });
+      }
+      if (!extensions.length) throw new Error("Registrar did not return extension pricing.");
+      return res.status(200).json({ currency: "USD", years: 1, novatrixMarginUsd: 2, extensions });
+    } catch (error) {
+      return res.status(502).json({ error: error.message || "Unable to retrieve extension prices." });
+    }
+  }
   const domain = String((req.body && req.body.domain) || "").trim().toLowerCase();
   if (domain.length > 253 || !/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) {
     return res.status(400).json({ error: "Enter a valid full domain name, such as mybrand.com." });
