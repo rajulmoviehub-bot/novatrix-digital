@@ -37,29 +37,36 @@ module.exports = async (req, res) => {
   const action = String((req.body && req.body.action) || "quote");
   if (action === "extension-prices") {
     try {
-      const pricingXml = await namecheap("namecheap.users.getPricing", {
-        ProductType: "DOMAIN", ActionName: "REGISTER"
-      });
-      const products = [...pricingXml.matchAll(/<Product\b[^>]*>[\s\S]*?<\/Product>/gi)];
-      const extensions = [];
-      for (const match of products) {
-        const block = match[0];
-        const name = attr(block.match(/<Product\b[^>]*>/i)?.[0] || "", "Name").toLowerCase();
-        if (!name) continue;
-        const priceMatch = block.match(/<Price\b(?=[^>]*\bDuration="1")(?=[^>]*\bDurationType="YEAR")[^>]*\/?>(?:<\/Price>)?/i);
-        if (!priceMatch) continue;
-        const base = Number(attr(priceMatch[0], "YourPrice") || attr(priceMatch[0], "Price"));
-        if (!Number.isFinite(base) || base <= 0) continue;
-        extensions.push({
-          extension: "." + name.replace(/^\./, ""),
-          registrarPriceUsd: Number(base.toFixed(2)),
-          customerPriceUsd: Number((base + 2).toFixed(2))
+      async function getActionPrices(actionName) {
+        const xml = await namecheap("namecheap.users.getPricing", {
+          ProductType: "DOMAIN", ActionName: actionName
         });
+        const result = new Map();
+        const products = [...xml.matchAll(/<Product\\b[^>]*>[\\s\\S]*?<\\/Product>/gi)];
+        for (const match of products) {
+          const block = match[0];
+          const header = block.match(/<Product\\b[^>]*>/i)?.[0] || "";
+          const name = attr(header, "Name").toLowerCase().replace(/^\\./, "");
+          if (!name) continue;
+          const priceMatch = block.match(/<Price\\b(?=[^>]*\\bDuration="1")(?=[^>]*\\bDurationType="YEAR")[^>]*\\/?>(?:<\\/Price>)?/i);
+          if (!priceMatch) continue;
+          const base = Number(attr(priceMatch[0], "YourPrice") || attr(priceMatch[0], "Price"));
+          if (Number.isFinite(base) && base > 0) result.set("." + name, Number((base + 2).toFixed(2)));
+        }
+        return result;
       }
+      const [registration, renewal] = await Promise.all([
+        getActionPrices("REGISTER"), getActionPrices("RENEW")
+      ]);
+      const extensions = [...registration.keys()].map(extension => ({
+        extension,
+        registrationPriceUsd: registration.get(extension),
+        renewalPriceUsd: renewal.get(extension) ?? null
+      })).sort((a,b)=>a.extension.localeCompare(b.extension));
       if (!extensions.length) throw new Error("Registrar did not return extension pricing.");
       return res.status(200).json({ currency: "USD", years: 1, novatrixMarginUsd: 2, extensions });
     } catch (error) {
-      return res.status(502).json({ error: error.message || "Unable to retrieve extension prices." });
+      return res.status(502).json({ error: error.message || "Unable to retrieve registration and renewal prices." });
     }
   }
   const domain = String((req.body && req.body.domain) || "").trim().toLowerCase();
