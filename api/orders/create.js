@@ -93,6 +93,7 @@ module.exports = async function handler(req, res) {
       method:"POST",
       headers:{
         apikey:serviceKey,
+        Authorization:"Bearer "+serviceKey,
         "Content-Type":"application/json",Prefer:"return=representation"
       },
       body:JSON.stringify({
