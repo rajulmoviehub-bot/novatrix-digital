@@ -94,7 +94,25 @@ document.getElementById("reset").addEventListener("submit",async e=>{
  authMessage.textContent="If an account exists for "+email+", a password recovery link has been sent. Check your inbox.";
 });
 
-async function loadMyOrders(){const el=document.getElementById("ordersList");if(!supabaseClient){el.textContent="Supabase is unavailable.";return}const {data:{user}}=await supabaseClient.auth.getUser();if(!user){el.textContent="Please sign in to view orders.";return}el.textContent="Loading…";const {data,error}=await supabaseClient.from("orders").select("order_number,items,total_kes,status,created_at").order("created_at",{ascending:false});if(error){el.textContent="Order tracking needs the SQL setup in Supabase. "+error.message;return}if(!data.length){el.textContent="No orders yet.";return}el.innerHTML=data.map(o=>"<article class='card' style='margin:10px 0'><b>"+o.order_number+"</b><p>"+o.items+"</p><p>Total: KSh "+Number(o.total_kes).toLocaleString("en-KE")+"</p><p>Status: <b class='gold'>"+o.status.replaceAll("_"," ")+"</b></p><small>"+new Date(o.created_at).toLocaleString()+"</small></article>").join("")}
+async function loadMyOrders(){
+ const el=document.getElementById("ordersList");
+ if(!supabaseClient){el.textContent="Supabase is unavailable.";return}
+ const {data:{user}}=await supabaseClient.auth.getUser();
+ if(!user){el.textContent="Please sign in to view orders.";return}
+ el.textContent="Loading your orders…";
+ const {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,created_at").order("created_at",{ascending:false});
+ if(error){el.textContent="Could not load orders: "+error.message;return}
+ if(!data?.length){el.textContent="No orders yet.";return}
+ const ids=data.map(o=>o.id);
+ const {data:events,eventError}=await supabaseClient.from("order_status_history").select("order_id,status,note,changed_at").in("order_id",ids).order("changed_at",{ascending:true});
+ const historyByOrder={};
+ (events||[]).forEach(ev=>(historyByOrder[ev.order_id]??=[]).push(ev));
+ el.innerHTML=data.map(o=>{
+  const eventsHtml=(historyByOrder[o.id]||[]).map(ev=>"<li><b>"+escapeNotificationText(ev.status.replaceAll("_"," "))+"</b> — "+escapeNotificationText(ev.note)+"<br><small>"+new Date(ev.changed_at).toLocaleString()+"</small></li>").join("");
+  return "<article class='card' style='margin:10px 0'><b>"+escapeNotificationText(o.order_number)+"</b><p>"+escapeNotificationText(o.items)+"</p><p>Total: KSh "+Number(o.total_kes).toLocaleString("en-KE")+"</p><p>Status: <b class='gold'>"+escapeNotificationText(o.status.replaceAll("_"," "))+"</b></p><details><summary>View tracking history</summary><ol>"+(eventsHtml||"<li>Tracking history will appear after the workflow SQL migration is run.</li>")+"</ol></details><small>"+new Date(o.created_at).toLocaleString()+"</small></article>"
+ }).join("");
+ if(eventError)el.insertAdjacentHTML("afterbegin","<p class='notice'>Status history is not available yet. Run the complete order workflow migration.</p>");
+}
 document.getElementById("refreshOrders").addEventListener("click",loadMyOrders);
 const adminPanel=document.getElementById("adminPanel"),adminMessage=document.getElementById("adminMessage"),adminOrders=document.getElementById("adminOrders");
 const statusOptions=[["payment_pending","Order placed / payment pending"],["paid","Payment confirmed"],["in_progress","Work in progress"],["quality_check","Quality checking"],["ready_for_delivery","Ready for delivery"],["completed","Completed"],["waiting_for_customer","Waiting for customer"],["cancelled","Cancelled"]];
