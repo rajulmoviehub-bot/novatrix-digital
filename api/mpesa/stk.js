@@ -57,6 +57,7 @@ module.exports = async function handler(req, res) {
     error: "M-Pesa setup is incomplete. Configure the Daraja and Supabase server environment variables in Vercel.",
     missing: settings.missing
   });
+  let claimedOrderId = null;
   try {
     const authorization = req.headers.authorization || "";
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
@@ -85,6 +86,11 @@ module.exports = async function handler(req, res) {
 
     const phone = normalizePhone(order.phone);
     if (!phone) return response(res, 400, { error: "The order phone number is not a valid Kenyan M-Pesa number." });
+    const claim = await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(order.id) + "&mpesa_status=in.(not_started,failed)", "PATCH", {
+      mpesa_status: "initiated", mpesa_result_desc: "Starting M-Pesa STK Push."
+    });
+    if (!Array.isArray(claim) || !claim.length) return response(res, 409, { error: "An M-Pesa request is already being processed. Please wait and refresh your order." });
+    claimedOrderId = order.id;
     const amount = Math.round(Number(order.total_kes));
     const timestamp = eatTimestamp();
     const shortcode = process.env.DARAJA_SHORTCODE;
@@ -128,6 +134,13 @@ module.exports = async function handler(req, res) {
       customer_message: stk.CustomerMessage || "Check your phone and enter your M-Pesa PIN to complete payment."
     });
   } catch (error) {
+    if (claimedOrderId) {
+      try {
+        await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(claimedOrderId), "PATCH", {
+          mpesa_status: "failed", mpesa_result_desc: String(error.message || "STK initiation failed.").slice(0, 500)
+        });
+      } catch (cleanupError) { console.error("Could not release M-Pesa request lock:", cleanupError); }
+    }
     console.error("NOVATRIX STK error:", error);
     return response(res, 500, { error: error.message || "Unable to initiate M-Pesa payment." });
   }
