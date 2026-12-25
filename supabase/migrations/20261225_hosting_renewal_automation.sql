@@ -29,10 +29,7 @@ begin
   elsif plan_text ilike '%business%' then monthly_amount := 600;
   else monthly_amount := 300;
   end if;
-  period_text := case
-    when plan_text ilike '%yearly%' or plan_text ilike '%per year%' or plan_text ilike '%/year%' then 'yearly'
-    else coalesce(new.hosting_renewal_period, 'monthly')
-  end;
+  period_text := coalesce(new.hosting_renewal_period, 'monthly');
   due_date := (new.hosting_launch_date + interval '3 months')::date;
   new.hosting_free_until := due_date - 1;
   new.hosting_renewal_due_at := due_date;
