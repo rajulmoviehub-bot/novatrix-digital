@@ -65,7 +65,7 @@ module.exports = async function handler(req, res) {
     const callback = payload.Body && payload.Body.stkCallback;
     if (!callback || !callback.CheckoutRequestID) return reply(res);
     const checkoutId = String(callback.CheckoutRequestID);
-    const rows = await db("/rest/v1/orders?mpesa_checkout_request_id=eq." + encodeURIComponent(checkoutId) + "&select=id,order_number,total_kes,phone,mpesa_phone,mpesa_status", "GET");
+    const rows = await db("/rest/v1/orders?mpesa_checkout_request_id=eq." + encodeURIComponent(checkoutId) + "&select=id,order_number,total_kes,phone,mpesa_phone,mpesa_status,mpesa_merchant_request_id", "GET");
     const order = rows && rows[0];
     if (!order) {
       console.error("No NOVATRIX order matches M-Pesa CheckoutRequestID.");
@@ -80,6 +80,15 @@ module.exports = async function handler(req, res) {
       return reply(res);
     }
 
+    const callbackMerchantId = String(callback.MerchantRequestID || "");
+    if (order.mpesa_merchant_request_id && callbackMerchantId && callbackMerchantId !== String(order.mpesa_merchant_request_id)) {
+      await db("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
+        mpesa_status: "verification_pending",
+        mpesa_result_code: "MERCHANT_ID_MISMATCH",
+        mpesa_result_desc: "Callback merchant request ID did not match the stored payment request."
+      });
+      return reply(res);
+    }
     const items = metadataItems(callback);
     const callbackAmount = Number(itemValue(items, "Amount"));
     const callbackReceipt = String(itemValue(items, "MpesaReceiptNumber") || "");
