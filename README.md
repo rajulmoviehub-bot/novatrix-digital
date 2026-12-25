@@ -17,13 +17,23 @@ Responsive static website for a worldwide digital agency.
 - Add-ons are optional and are included in the order total only when selected.
 
 ## Domain directory notes
-The site lists popular generic and country-code domain extensions and accepts requests for other extensions. Customers can choose to pay for a domain together with a website order or separately, now or later. Availability and final registration/renewal pricing must be checked before requesting payment; domain registration is not automated.
+The site lets a customer enter a full domain name and request a live availability and one-year registration quote. The Vercel serverless endpoint `api/domain-quote.js` checks availability and retrieves the registrar's current registration price, then adds a fixed USD 2.00 NOVATRIX margin. The quote is displayed in USD. Premium-domain prices are handled separately using the premium price returned by the registrar. A quote does not reserve or register a domain.
 
 ## Important: backend still required
 This repository currently contains a static frontend. The order form calculates totals in the browser and prepares an order/payment summary only. It does not send an M-Pesa STK Push, collect payment, create an order in a database, activate hosting, register domains, or verify payment.
-Registration, login, password reset, customer/admin dashboards, database storage, live domain availability, Namecheap purchasing, payments and automated order handling are not connected yet. Do not collect customer passwords or claim these services are active until a secure backend is configured.
+Registration, login, password reset, customer/admin dashboards, database storage, M-Pesa payments, domain checkout/payment and automatic domain registration are not connected yet. The live domain quote endpoint requires the registrar credentials and approved outbound IPv4 address listed below. Do not collect customer passwords or claim payment/registration services are active until a secure backend is configured.
 
-Before accepting customer payments, connect a secure server-side backend, Safaricom Daraja credentials, a public HTTPS callback endpoint, transaction verification, order records and post-payment fulfilment. Keep all API keys and secrets in Vercel environment variables, never in this public repository.
+### Live domain quote setup
+Add these Vercel Environment Variables for the project:
+- `NAMECHEAP_API_USER`
+- `NAMECHEAP_API_KEY`
+- `NAMECHEAP_USERNAME`
+- `NAMECHEAP_CLIENT_IP` — the server's actual outbound IPv4 address, which must be whitelisted in the registrar account
+- Optional: `NAMECHEAP_SANDBOX=true` for test environment only; remove/set false for production
+
+Enable API access in the registrar account and whitelist the actual server outbound IPv4 address. A normal Vercel deployment may not have a fixed outbound IP unless the deployment uses an appropriate static-egress option, so the endpoint will not work until the IP requirement is satisfied. Never expose credentials in frontend JavaScript or commit them to GitHub. The endpoint only checks availability and quotes a price; it does not register a domain or take payment.
+
+Before accepting customer payments, connect Safaricom Daraja credentials, a public HTTPS callback endpoint, transaction verification, order records and post-payment fulfilment. Keep all API keys and secrets in Vercel environment variables, never in this public repository.
 
 ## Deploy with Vercel
 1. Open https://vercel.com and sign in with GitHub.
