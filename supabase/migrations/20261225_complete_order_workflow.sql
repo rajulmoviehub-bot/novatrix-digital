@@ -126,12 +126,12 @@ create or replace function public.novatrix_touch_order_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   new.updated_at := now();
   return new;
 end;
-$;
+$$;
 drop trigger if exists novatrix_touch_order_updated_at on public.orders;
 create trigger novatrix_touch_order_updated_at
   before update on public.orders
@@ -150,6 +150,28 @@ begin
     alter publication supabase_realtime add table public.notifications;
   end if;
 end $$;
+
+-- Secure RPC used by the customer notification bell to mark only their own notice as read.
+create or replace function public.mark_notification_read(notification_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  update public.notifications
+  set read_at = coalesce(read_at, now())
+  where id = notification_id
+    and user_id = auth.uid();
+end;
+$$;
+
+revoke all on function public.mark_notification_read(uuid) from public;
+grant execute on function public.mark_notification_read(uuid) to authenticated;
 
 create index if not exists order_status_history_order_idx
   on public.order_status_history(order_id, changed_at);
