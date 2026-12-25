@@ -8,7 +8,7 @@ function attr(xml, name) {
   return m ? m[1] : "";
 }
 function xmlError(xml) {
-  const m = xml.match(/<Error[^>]*>([\\s\\S]*?)<\\/Error>/i);
+  const m = xml.match(/<Error[^>]*>([\s\S]*?)<\/Error>/i);
   return m ? m[1].replace(/<[^>]+>/g, "").trim() : "";
 }
 async function namecheap(command, params) {
@@ -35,12 +35,12 @@ module.exports = async (req, res) => {
   const required = ["NAMECHEAP_API_USER", "NAMECHEAP_API_KEY", "NAMECHEAP_USERNAME", "NAMECHEAP_CLIENT_IP"];
   if (required.some(k => !process.env[k])) return res.status(503).json({ error: "Live domain quotes are not configured yet. NOVATRIX must finish secure registrar API setup." });
   const domain = String((req.body && req.body.domain) || "").trim().toLowerCase();
-  if (domain.length > 253 || !/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(domain)) {
+  if (domain.length > 253 || !/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) {
     return res.status(400).json({ error: "Enter a valid full domain name, such as mybrand.com." });
   }
   try {
     const checked = await namecheap("namecheap.domains.check", { DomainList: domain });
-    const resultTag = (checked.match(/<DomainCheckResult\\b[^>]*\\/?>(?:<\\/DomainCheckResult>)?/i) || [])[0];
+    const resultTag = (checked.match(/<DomainCheckResult\b[^>]*\/?>(?:<\/DomainCheckResult>)?/i) || [])[0];
     if (!resultTag) throw new Error("Registrar did not return a domain availability result.");
     const available = attr(resultTag, "Available").toLowerCase() === "true";
     if (!available) return res.status(200).json({ available: false });
@@ -57,7 +57,7 @@ module.exports = async (req, res) => {
       });
       const product = pricing.match(new RegExp('<Product\\b(?=[^>]*\\bName="' + tld.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '")[^>]*>[\\s\\S]*?<\\/Product>', "i"));
       if (!product) throw new Error("Registration pricing is not available for this extension on the registrar account.");
-      const price = product[0].match(/<Price\\b(?=[^>]*\\bDuration="1")(?=[^>]*\\bDurationType="YEAR")[^>]*\\/?>(?:<\\/Price>)?/i);
+      const price = product[0].match(/<Price\b(?=[^>]*\bDuration="1")(?=[^>]*\bDurationType="YEAR")[^>]*\/?>(?:<\/Price>)?/i);
       if (!price) throw new Error("One-year registration price was not returned.");
       base = Number(attr(price[0], "YourPrice") || attr(price[0], "Price"));
     }
