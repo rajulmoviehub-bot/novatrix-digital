@@ -42,13 +42,13 @@ module.exports = async (req, res) => {
           ProductType: "DOMAIN", ActionName: actionName
         });
         const result = new Map();
-        const products = [...xml.matchAll(/<Product\\b[^>]*>[\\s\\S]*?<\\/Product>/gi)];
+        const products = [...xml.matchAll(/<Product\b[^>]*>[\s\S]*?<\/Product>/gi)];
         for (const match of products) {
           const block = match[0];
-          const header = block.match(/<Product\\b[^>]*>/i)?.[0] || "";
-          const name = attr(header, "Name").toLowerCase().replace(/^\\./, "");
+          const header = block.match(/<Product\b[^>]*>/i)?.[0] || "";
+          const name = attr(header, "Name").toLowerCase().replace(/^\./, "");
           if (!name) continue;
-          const priceMatch = block.match(/<Price\\b(?=[^>]*\\bDuration="1")(?=[^>]*\\bDurationType="YEAR")[^>]*\\/?>(?:<\\/Price>)?/i);
+          const priceMatch = block.match(/<Price\b(?=[^>]*\bDuration="1")(?=[^>]*\bDurationType="YEAR")[^>]*\/?>(?:<\/Price>)?/i);
           if (!priceMatch) continue;
           const base = Number(attr(priceMatch[0], "YourPrice") || attr(priceMatch[0], "Price"));
           if (Number.isFinite(base) && base > 0) result.set("." + name, Number((base + 2).toFixed(2)));
