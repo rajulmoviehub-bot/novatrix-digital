@@ -53,12 +53,12 @@ Then sign out and sign back in so the refreshed session contains the admin role.
 
 ## Required Vercel environment variables
 
-Set these under Vercel → Project → Settings → Environment Variables:
+Set these under Vercel → Project → Settings → Environment Variables. The secret key is sent only in the Supabase `apikey` header by the server code; do not send it as a browser bearer token.
 
 - `OPENAI_API_KEY` — required for NOVATRIX AI replies.
 - `SUPABASE_URL` — `https://xftlygsljcpuzypaxjdq.supabase.co`.
 - `SUPABASE_PUBLISHABLE_KEY` — your Supabase browser-safe publishable key (or `SUPABASE_ANON_KEY`).
-- `SUPABASE_SERVICE_ROLE_KEY` — server-only Supabase secret/service-role key. Never use this in browser code or GitHub.
+- `SUPABASE_SECRET_KEY` — server-only Supabase secret API key. Use it only in Vercel environment variables; never put it in browser code or GitHub. The old `SUPABASE_SERVICE_ROLE_KEY` name is accepted as a legacy fallback.
 - `DARAJA_ENV` — set to `sandbox` while testing; use `production` only after Safaricom approves live credentials.
 - `DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORTCODE`, `DARAJA_PASSKEY` — Safaricom Daraja app credentials and shortcode.
 - `DARAJA_CALLBACK_URL` — `https://novatrix-digital-seven.vercel.app/api/mpesa/callback` after the domain is live.
@@ -77,7 +77,7 @@ Do not paste the key into GitHub, the browser, or a public chat. API usage may i
 
 ## Deployment
 
-The project is connected to Vercel. Pushes to `main` should trigger deployments automatically. Confirm the latest Vercel deployment is **Ready** before sharing the live site.
+The project is connected to Vercel. Pushes to `main` should trigger deployments automatically. Confirm the latest Vercel deployment is **Ready** before sharing the live site. After deploying, open `/api/health` to see which required environment variables are present. This is a configuration check only; it does not prove that credentials, migrations, payment callbacks or hosting provisioning are working.
 
 ## Security
 
