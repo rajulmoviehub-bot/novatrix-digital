@@ -53,7 +53,7 @@ function normalizeItem(item) {
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow","POST"); return send(res,405,{error:"Method not allowed."}); }
-  const required = ["SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"];
+  const required = ["SUPABASE_URL","SUPABASE_SECRET_KEY"];
   const missing = required.filter(key => !process.env[key]);
   const publishable = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!publishable) missing.push("SUPABASE_PUBLISHABLE_KEY");
@@ -87,11 +87,11 @@ module.exports = async function handler(req, res) {
     const hostingPlan = hosting ? hosting.name + " — " + hosting.details : "Not selected";
     const renewalPeriod = hosting && (hosting.name.toLowerCase().includes("yearly") || hosting.details.toLowerCase().includes("preferred billing: yearly")) ? "yearly" : "monthly";
     const orderSummary = items.map(item=>item.name+" × "+item.qty+(item.unit_kes?" — KSh "+item.unit_kes+" each":" — price to be confirmed or included")+(item.details?" ("+item.details+")":"")).join("; ");
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const serviceKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
     const result = await fetch(base+"/rest/v1/orders",{
       method:"POST",
       headers:{
-        apikey:serviceKey,Authorization:"Bearer "+serviceKey,
+        apikey:serviceKey,
         "Content-Type":"application/json",Prefer:"return=representation"
       },
       body:JSON.stringify({
