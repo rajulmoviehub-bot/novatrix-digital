@@ -1,7 +1,7 @@
 -- NOVATRIX DIGITAL — ONE-TIME COMPLETE SUPABASE SETUP
 -- Copy this entire file into Supabase SQL Editor and run once.
--- Orders/RLS, tracking, notifications, refunds, hosting renewals, renewal payment records,
--- secure server-priced checkout and M-Pesa verification records.
+-- Orders/RLS, tracking, notifications, refunds, hosting renewals and payment records,
+-- server-priced checkout, M-Pesa verification and admin renewal records.
 
 -- ===== BEGIN supabase/migrations/20261225_order_tracking.sql =====
 -- NOVATRIX DIGITAL customer order tracking. Run in Supabase SQL Editor.
@@ -394,6 +394,11 @@ alter table public.orders
 alter table public.orders drop constraint if exists orders_hosting_renewal_status_check;
 alter table public.orders add constraint orders_hosting_renewal_status_check
   check (hosting_renewal_status in ('free','active','renewal_due','renewed','cancelled'));
+
+drop index if exists public.orders_hosting_renewal_due_idx;
+create index orders_hosting_renewal_due_idx
+  on public.orders(hosting_renewal_due_at)
+  where hosting_renewal_status in ('free','active');
 
 create or replace function public.novatrix_refresh_hosting_renewal_status()
 returns integer language plpgsql security definer set search_path = '' as $$
