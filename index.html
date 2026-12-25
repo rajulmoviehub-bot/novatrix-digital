@@ -100,15 +100,19 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const note=document.getElementById("paymentNotice"),country=orderCountry.value,policyAccepted=document.getElementById("acceptRefundPolicy").checked;
  const name=document.getElementById("customerName").value.trim(),email=document.getElementById("customerEmail").value.trim();
- const contactPhone=document.getElementById("customerPhone").value.trim(),mpesaPhone=document.getElementById("mpesaPhone").value.trim(),chosenPayment=document.getElementById("paymentMethod").value,total=Number(amountEl.value);
+ const contactPhone=document.getElementById("customerPhone").value.trim();let mpesaPhone=document.getElementById("mpesaPhone").value.trim();const chosenPayment=document.getElementById("paymentMethod").value,total=Number(amountEl.value);
  if(!policyAccepted){note.textContent="Please read and accept the Refund & Cancellation Policy before continuing.";document.getElementById("acceptRefundPolicy").focus();return}
  if(!country){note.textContent="Please choose your country first so we can display the correct currency.";orderCountry.focus();return}
  if(!cartItems.length){note.textContent="Your shopping cart is empty. Add at least one item before checkout.";return}
  if(total<0||!Number.isFinite(total)){note.textContent="The order total is invalid.";return}
  if(!chosenPayment){note.textContent="Please choose a payment method before continuing.";document.getElementById("paymentMethod").focus();return}
- if(!/^\+?[0-9 ()-]{7,20}$/.test(contactPhone)){note.textContent="Enter a valid contact phone number.";document.getElementById("customerPhone").focus();return}
+ if(chosenPayment==="mpesa"){
+  mpesaPhone=mpesaPhone||contactPhone;
+  const mpesaDigits=mpesaPhone.replace(/\D/g,"");
+  if(!/^(?:0[17]\d{8}|254[17]\d{8}|[17]\d{8})$/.test(mpesaDigits)){note.textContent="Enter a valid Kenyan M-Pesa number: 07XXXXXXXX, 01XXXXXXXX, 2547XXXXXXXX or +2547XXXXXXXX.";document.getElementById("mpesaPhone").focus();return}
+  mpesaPhone=mpesaDigits.startsWith("0")?"254"+mpesaDigits.slice(1):mpesaDigits.startsWith("254")?mpesaDigits:"254"+mpesaDigits;
+ }else if(!/^\+?[0-9 ()-]{7,20}$/.test(contactPhone)){note.textContent="Enter a valid contact phone number.";document.getElementById("customerPhone").focus();return}
  if(chosenPayment==="mpesa"&&country!=="KE"){note.textContent="Safaricom M-Pesa STK Push is currently available for Kenyan orders only. Please choose another available method.";return}
- if(chosenPayment==="mpesa"&&!/^(07|01)\d{8}$/.test(mpesaPhone)){note.textContent="Enter a valid Kenyan M-Pesa number for the STK Push.";document.getElementById("mpesaPhone").focus();return}
  if(!supabaseClient){note.textContent="Order service unavailable. Try again later.";return}
  const {data:{user}}=await supabaseClient.auth.getUser();
  if(!user){note.textContent="Please register or sign in before submitting an order. Your order will be linked to your account.";document.getElementById("account").scrollIntoView({behavior:"smooth"});return}
