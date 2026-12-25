@@ -118,7 +118,7 @@ module.exports = async function handler(req, res) {
     // STK Query must use the same Store/Head Office shortcode and passkey
     // that were used to initiate the Buy Goods STK request.
     const shortcode = process.env.DARAJA_SHORTCODE || process.env.DARAJA_BUSINESS_SHORT_CODE;
-    if (!/^\\d{5,7}$/.test(shortcode) || !/^\\d{5,7}$/.test(process.env.DARAJA_TILL_NUMBER || "")) {
+    if (!/^\d{5,7}$/.test(shortcode) || !/^\d{5,7}$/.test(process.env.DARAJA_TILL_NUMBER || "")) {
       throw new Error("Invalid Buy Goods configuration: check Store/Head Office and Till numbers.");
     }
     const password = Buffer.from(shortcode + process.env.DARAJA_PASSKEY + stamp).toString("base64");
