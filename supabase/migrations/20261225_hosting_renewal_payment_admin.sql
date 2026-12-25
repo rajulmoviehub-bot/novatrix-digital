@@ -10,6 +10,11 @@ alter table public.orders drop constraint if exists orders_hosting_renewal_statu
 alter table public.orders add constraint orders_hosting_renewal_status_check
   check (hosting_renewal_status in ('free','active','renewal_due','renewed','cancelled'));
 
+drop index if exists public.orders_hosting_renewal_due_idx;
+create index orders_hosting_renewal_due_idx
+  on public.orders(hosting_renewal_due_at)
+  where hosting_renewal_status in ('free','active');
+
 create or replace function public.novatrix_refresh_hosting_renewal_status()
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
