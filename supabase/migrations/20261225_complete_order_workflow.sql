@@ -9,7 +9,11 @@ alter table public.orders
   add column if not exists project_notes text default '',
   add column if not exists refund_policy_accepted boolean not null default false,
   add column if not exists refund_policy_accepted_at timestamptz,
-  add column if not exists updated_at timestamptz not null default now();
+  add column if not exists updated_at timestamptz not null default now(),
+  add column if not exists hosting_launch_date date,
+  add column if not exists hosting_free_until date,
+  add column if not exists hosting_renewal_due_at date,
+  add column if not exists hosting_billing_period text;
 
 -- Replace the earlier limited status constraint with the complete workflow.
 alter table public.orders drop constraint if exists orders_status_check;
