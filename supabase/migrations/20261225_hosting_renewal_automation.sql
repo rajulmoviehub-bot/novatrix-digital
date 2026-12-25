@@ -95,7 +95,6 @@ begin
   return changed_count;
 end;
 $$;
-
 revoke all on function public.novatrix_refresh_hosting_renewal_status() from public, anon, authenticated;
 grant execute on function public.novatrix_refresh_hosting_renewal_status() to service_role;
 create index if not exists orders_hosting_renewal_due_idx
