@@ -1,45 +1,81 @@
 # NOVATRIX DIGITAL
 
-Responsive static website for a worldwide digital agency.
+Responsive NOVATRIX DIGITAL agency website, deployed through Vercel from the `main` branch.
 
-## Website sections
-- Home, services, website package prices, hosting plans, domain catalogue, portfolio concepts and customer account preview
-- Optional add-ons with image previews and automatic order-total calculation
-- Website order form with Kenyan phone-number validation and an M-Pesa payment-request placeholder
-- Domain extension directory with payment together with website orders or separately
-- Light/dark theme and responsive mobile layout
-- Footer credit/link to https://novatrix.com
+## Current website features
 
-## Pricing notes
-- Website development packages are displayed from KSh 2,000 to KSh 20,000 before optional extras.
-- Hosting plans show monthly and yearly retail prices.
-- The three-month introductory offer and later standard-price transition are not automated yet because the standard post-promotion prices and promotion start date have not been configured.
-- Add-ons are optional and are included in the order total only when selected.
+- Black textured background, white content cards, gold accents, responsive layout and theme toggle.
+- Website packages: Bronze (KSh 2,000), Silver (KSh 5,000), Gold (KSh 12,000), Platinum (KSh 20,000).
+- Website package orders include 3 months of Starter hosting at no upfront charge, counted from the actual launch date.
+- Standalone hosting choices with monthly and yearly displayed rates.
+- Optional logo design and other add-ons.
+- Shopping cart with quantity editing, item removal and automatic total calculation.
+- Domain registration quote requests; domains are not registered automatically.
+- Supabase Auth integration and customer order submission to `public.orders`.
+- Customer order tracking, notifications and an admin order-status panel (requires the SQL migration and trusted admin role).
+- NOVATRIX AI chat endpoint at `/api/chat`.
+- WhatsApp contact link: https://wa.me/zafaracadem?s=t
+- Footer link to https://novatrix.com
 
-## Domain directory notes
-The site lets a customer enter a full domain name and request a live availability and one-year registration quote. The Vercel serverless endpoint `api/domain-quote.js` checks availability and retrieves the registrar's current registration price, then adds a fixed USD 2.00 NOVATRIX margin. The quote is displayed in USD. Premium-domain prices are handled separately using the premium price returned by the registrar. A quote does not reserve or register a domain.
+## Website package and hosting prices
 
-## Important: backend still required
-This repository currently contains a static frontend. The order form calculates totals in the browser and prepares an order/payment summary only. It does not send an M-Pesa STK Push, collect payment, create an order in a database, activate hosting, register domains, or verify payment.
-Registration, login, password reset, customer/admin dashboards, database storage, M-Pesa payments, domain checkout/payment and automatic domain registration are not connected yet. The live domain quote endpoint requires the registrar credentials and approved outbound IPv4 address listed below. Do not collect customer passwords or claim payment/registration services are active until a secure backend is configured.
+| Package | One-time development price |
+|---|---:|
+| Bronze | KSh 2,000 |
+| Silver | KSh 5,000 |
+| Gold | KSh 12,000 |
+| Platinum | KSh 20,000 |
 
-### Live domain quote setup
-Add these Vercel Environment Variables for the project:
-- `NAMECHEAP_API_USER`
-- `NAMECHEAP_API_KEY`
-- `NAMECHEAP_USERNAME`
-- `NAMECHEAP_CLIENT_IP` — the server's actual outbound IPv4 address, which must be whitelisted in the registrar account
-- Optional: `NAMECHEAP_SANDBOX=true` for test environment only; remove/set false for production
+The first three months of Starter hosting are included at no charge from the actual website launch date. Published hosting renewal prices after the free period are Starter KSh 300/month or KSh 3,000/year; Business KSh 600/month or KSh 6,000/year; Pro KSh 1,200/month or KSh 12,000/year; Advanced KSh 2,500/month or KSh 25,000/year.
 
-Enable API access in the registrar account and whitelist the actual server outbound IPv4 address. A normal Vercel deployment may not have a fixed outbound IP unless the deployment uses an appropriate static-egress option, so the endpoint will not work until the IP requirement is satisfied. Never expose credentials in frontend JavaScript or commit them to GitHub. The endpoint only checks availability and quotes a price; it does not register a domain or take payment.
+**Important billing limitation:** recurring automatic charges are not connected. The site must not claim that a card or mobile wallet will be charged automatically. Send customers the renewal price and due date and collect renewal payment manually until an approved recurring-payment provider, backend billing flow and customer consent are implemented.
 
-Before accepting customer payments, connect Safaricom Daraja credentials, a public HTTPS callback endpoint, transaction verification, order records and post-payment fulfilment. Keep all API keys and secrets in Vercel environment variables, never in this public repository.
+Hosting capacity, storage, bandwidth, backups, SSL and uptime depend on the actual hosting provider and must be confirmed before taking hosting orders. The frontend currently records the hosting choice but does not provision hosting automatically.
 
-## Deploy with Vercel
-1. Open https://vercel.com and sign in with GitHub.
-2. Import `rajulmoviehub-bot/novatrix-digital`.
-3. For this static HTML site, no build command is required.
-4. Deploy and test the public URL.
+## Required Supabase setup
+
+The frontend uses the Supabase project URL and publishable key in `index.html`. A publishable key is designed for browser use; never put a Supabase secret/service-role key in frontend code or GitHub.
+
+Run these SQL files in Supabase SQL Editor in this order:
+
+1. `supabase/migrations/20261225_order_tracking.sql`
+2. `supabase/migrations/20261225_complete_order_workflow.sql`
+
+The first migration creates the orders table and customer access policies. The second adds workflow statuses, order history, notifications, notification read RPC and admin policies. If the table was already created manually, the migrations use `IF NOT EXISTS` for the table/columns where appropriate.
+
+To grant the admin dashboard role to the intended admin account, run this in Supabase SQL Editor after confirming the account exists:
+
+```sql
+update auth.users
+set raw_app_meta_data =
+  coalesce(raw_app_meta_data, '{}'::jsonb)
+  || '{"role":"admin"}'::jsonb
+where email = 'rajul@gmail.com';
+```
+
+Then sign out and sign back in so the refreshed session contains the admin role. Only trusted `app_metadata` is used for admin access; do not use user-editable `user_metadata` for privileges.
+
+## Required Vercel environment variables
+
+Set these under Vercel → Project → Settings → Environment Variables:
+
+- `OPENAI_API_KEY` — required for NOVATRIX AI replies.
+
+Do not paste the key into GitHub, the browser, or a public chat. API usage may incur charges. Redeploy after adding or changing environment variables.
+
+## Payment, domain and hosting limitations
+
+- M-Pesa STK Push and trusted Daraja callback verification are not implemented. Orders are saved with `payment_pending`; the website must never mark an order paid until a trusted server verifies the payment.
+- Automatic recurring hosting billing is not implemented.
+- Hosting activation/provisioning is not connected.
+- Domain availability, final registration/renewal price, purchase and registration must be manually confirmed. A quote request does not reserve or register a domain.
+- Namecheap API access was not approved for the current account, so do not rely on live registrar API quotes. Use manual checks and confirm the final price with the customer before payment.
+- Refund terms are displayed on the website; they have not been legally reviewed for every country in which the agency may serve customers.
+
+## Deployment
+
+The project is connected to Vercel. Pushes to `main` should trigger deployments automatically. Confirm the latest Vercel deployment is **Ready** before sharing the live site.
 
 ## Security
-Never commit admin passwords, API keys, Namecheap credentials, Supabase service-role keys or payment secrets to this public repository. Use Vercel environment variables and server-side functions for private credentials.
+
+Never commit passwords, private API keys, Namecheap credentials, Supabase secret/service-role keys, Daraja credentials or payment secrets. Rotate any secret that has previously been exposed.
