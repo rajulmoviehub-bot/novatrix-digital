@@ -8,7 +8,7 @@ function config() {
   if (!(process.env.DARAJA_SHORTCODE || process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_BUSINESS_SHORT_CODE)) required.push("DARAJA_TILL_NUMBER or DARAJA_BUSINESS_SHORT_CODE");
   const missing = required.filter(name => !process.env[name]);
   if (!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
-  return { base, missing };
+  return { base, missing, env };
 }
 function eatTimestamp() {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -116,6 +116,14 @@ module.exports = async function handler(req, res) {
       })
     });
     const stk = await stkResponse.json();
+    console.info("NOVATRIX Daraja STK response", {
+      environment: settings.env,
+      httpStatus: stkResponse.status,
+      responseCode: String(stk.ResponseCode ?? ""),
+      responseDescription: String(stk.ResponseDescription || stk.errorMessage || "").slice(0, 180),
+      checkoutRequestCreated: Boolean(stk.CheckoutRequestID),
+      merchantRequestCreated: Boolean(stk.MerchantRequestID)
+    });
     if (!stkResponse.ok || String(stk.ResponseCode) !== "0" || !stk.CheckoutRequestID) {
       const reason = stk.errorMessage || stk.ResponseDescription || "M-Pesa could not start the payment request.";
       await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
@@ -133,7 +141,10 @@ module.exports = async function handler(req, res) {
     return response(res, 200, {
       ok: true,
       order_number: order.order_number,
-      customer_message: stk.CustomerMessage || "Check your phone and enter your M-Pesa PIN to complete payment."
+      environment: settings.env,
+      customer_message: settings.env === "sandbox"
+        ? "Sandbox mode: Safaricom accepted a simulated request. A real M-Pesa PIN prompt will not appear on your phone."
+        : (stk.CustomerMessage || "Safaricom accepted the request. Check your phone for the M-Pesa PIN prompt.")
     });
   } catch (error) {
     if (claimedOrderId) {
