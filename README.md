@@ -4,7 +4,7 @@ Responsive NOVATRIX DIGITAL agency website, deployed through Vercel from the `ma
 
 ## Current website features
 
-- Black textured background, white content cards, gold accents, responsive layout and theme toggle.
+- Dark charcoal cards, gold accents, responsive layout, typography improvements and light/dark theme toggle.
 - Website packages: Bronze (KSh 2,000), Silver (KSh 5,000), Gold (KSh 12,000), Platinum (KSh 20,000).
 - Website package orders include 3 months of Starter hosting at no upfront charge, counted from the actual launch date.
 - Standalone hosting choices with monthly and yearly displayed rates.
@@ -29,7 +29,7 @@ Responsive NOVATRIX DIGITAL agency website, deployed through Vercel from the `ma
 
 The first three months of Starter hosting are included at no charge from the actual website launch date. Published hosting renewal prices after the free period are Starter KSh 300/month or KSh 3,000/year; Business KSh 600/month or KSh 6,000/year; Pro KSh 1,200/month or KSh 12,000/year; Advanced KSh 2,500/month or KSh 25,000/year.
 
-**Important billing limitation:** recurring automatic charges are not connected. The site must not claim that a card or mobile wallet will be charged automatically. Send customers the renewal price and due date and collect renewal payment manually until an approved recurring-payment provider, backend billing flow and customer consent are implemented.
+**Important billing limitation:** recurring automatic charges are not connected. The site must not claim that a card or mobile wallet will be charged automatically. Customers pay manually; the admin records the verified reference and the next due date.
 
 Hosting capacity, storage, bandwidth, backups, SSL and uptime depend on the actual hosting provider and must be confirmed before taking hosting orders. The website records hosting choice, free-month entitlement and renewal schedule, but does not provision hosting automatically. A real hosting provider account/API and capacity limits must be selected and configured.
 
@@ -37,7 +37,7 @@ Hosting capacity, storage, bandwidth, backups, SSL and uptime depend on the actu
 
 The frontend uses the Supabase project URL and publishable key in `index.html`. A publishable key is designed for browser use; never put a Supabase secret/service-role key in frontend code or GitHub.
 
-For a single setup, open `supabase/NOVATRIX_COMPLETE_SETUP.sql`, copy the entire file into Supabase SQL Editor and run it once. It combines the orders table, customer/admin access policies, order status history, notifications, refund-policy acceptance and hosting renewal automation. The database trigger calculates the free period end (the day before the 3-month anniversary), renewal due date and normal hosting renewal price when the admin records the actual website launch date. For daily renewal-status refresh, enable pg_cron in Supabase and use the schedule comment at the bottom of the hosting-renewal migration section. Invoice delivery still needs an email/SMS provider.
+For a single setup, open `supabase/NOVATRIX_COMPLETE_SETUP.sql`, copy the entire file into Supabase SQL Editor and run it once. It combines the orders table, customer/admin access policies, order status history, notifications, refund-policy acceptance and hosting renewal automation. The database calculates the correct renewal date for the 3-month free hosting included with website packages, and a paid billing period for standalone hosting. For daily renewal-status refresh, enable pg_cron in Supabase and run the schedule command shown at the bottom of `supabase/migrations/20261225_hosting_renewal_automation.sql`. The admin can record verified manual hosting renewals; the next due date advances and the customer receives an in-site notification. Email/SMS invoice delivery still needs a provider.
 
 To grant the admin dashboard role to the intended admin account, run this in Supabase SQL Editor after confirming the account exists:
 
