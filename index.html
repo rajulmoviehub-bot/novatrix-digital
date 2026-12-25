@@ -91,5 +91,6 @@ document.getElementById("reset").addEventListener("submit",async e=>{
 
 async function loadMyOrders(){const el=document.getElementById("ordersList");if(!supabaseClient){el.textContent="Supabase is unavailable.";return}const {data:{user}}=await supabaseClient.auth.getUser();if(!user){el.textContent="Please sign in to view orders.";return}el.textContent="Loading…";const {data,error}=await supabaseClient.from("orders").select("order_number,items,total_kes,status,created_at").order("created_at",{ascending:false});if(error){el.textContent="Order tracking needs the SQL setup in Supabase. "+error.message;return}if(!data.length){el.textContent="No orders yet.";return}el.innerHTML=data.map(o=>"<article class='card' style='margin:10px 0'><b>"+o.order_number+"</b><p>"+o.items+"</p><p>Total: KSh "+Number(o.total_kes).toLocaleString("en-KE")+"</p><p>Status: <b class='gold'>"+o.status.replaceAll("_"," ")+"</b></p><small>"+new Date(o.created_at).toLocaleString()+"</small></article>").join("")}
 document.getElementById("refreshOrders").addEventListener("click",loadMyOrders);
+supabaseClient?.auth.onAuthStateChange(()=>{if(document.getElementById("ordersList"))loadMyOrders()});
 
 </script></body></html>
