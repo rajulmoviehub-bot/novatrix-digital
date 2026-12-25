@@ -100,7 +100,7 @@ module.exports = async function handler(req, res) {
     // and BusinessShortCode, while PartyB must be the customer-facing Till.
     const storeShortcode = process.env.DARAJA_SHORTCODE || process.env.DARAJA_BUSINESS_SHORT_CODE;
     const tillNumber = process.env.DARAJA_TILL_NUMBER;
-    if (!/^\\d{5,7}$/.test(storeShortcode) || !/^\\d{5,7}$/.test(tillNumber)) {
+    if (!/^\d{5,7}$/.test(storeShortcode) || !/^\d{5,7}$/.test(tillNumber)) {
       throw new Error("Invalid Buy Goods configuration: set DARAJA_SHORTCODE to the Store/Head Office number and DARAJA_TILL_NUMBER to the customer-facing Till number.");
     }
     const password = Buffer.from(storeShortcode + process.env.DARAJA_PASSKEY + timestamp).toString("base64");
