@@ -17,3 +17,15 @@ create policy "Customers create own orders" on public.orders for insert to authe
 drop policy if exists "Customers read own orders" on public.orders;
 create policy "Customers read own orders" on public.orders for select to authenticated using(auth.uid()=user_id);
 create index if not exists orders_user_created_idx on public.orders(user_id,created_at desc);
+
+-- Admin access is granted only by setting app_metadata.role = 'admin'
+-- through a trusted server/admin process, never from the browser.
+drop policy if exists "Admins can view all orders" on public.orders;
+create policy "Admins can view all orders" on public.orders
+for select to authenticated
+using ((auth.jwt()->'app_metadata'->>'role') = 'admin');
+drop policy if exists "Admins can update order status" on public.orders;
+create policy "Admins can update order status" on public.orders
+for update to authenticated
+using ((auth.jwt()->'app_metadata'->>'role') = 'admin')
+with check ((auth.jwt()->'app_metadata'->>'role') = 'admin');
