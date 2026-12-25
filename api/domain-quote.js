@@ -40,18 +40,18 @@ module.exports = async (req, res) => {
       const pricingXml = await namecheap("namecheap.users.getPricing", {
         ProductType: "DOMAIN", ActionName: "REGISTER"
       });
-      const products = [...pricingXml.matchAll(/<Product\\b[^>]*>[\\s\\S]*?<\\/Product>/gi)];
+      const products = [...pricingXml.matchAll(/<Product\b[^>]*>[\s\S]*?<\/Product>/gi)];
       const extensions = [];
       for (const match of products) {
         const block = match[0];
-        const name = attr(block.match(/<Product\\b[^>]*>/i)?.[0] || "", "Name").toLowerCase();
+        const name = attr(block.match(/<Product\b[^>]*>/i)?.[0] || "", "Name").toLowerCase();
         if (!name) continue;
-        const priceMatch = block.match(/<Price\\b(?=[^>]*\\bDuration="1")(?=[^>]*\\bDurationType="YEAR")[^>]*\\/?>(?:<\\/Price>)?/i);
+        const priceMatch = block.match(/<Price\b(?=[^>]*\bDuration="1")(?=[^>]*\bDurationType="YEAR")[^>]*\/?>(?:<\/Price>)?/i);
         if (!priceMatch) continue;
         const base = Number(attr(priceMatch[0], "YourPrice") || attr(priceMatch[0], "Price"));
         if (!Number.isFinite(base) || base <= 0) continue;
         extensions.push({
-          extension: "." + name.replace(/^\\./, ""),
+          extension: "." + name.replace(/^\./, ""),
           registrarPriceUsd: Number(base.toFixed(2)),
           customerPriceUsd: Number((base + 2).toFixed(2))
         });
