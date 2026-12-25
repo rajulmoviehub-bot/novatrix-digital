@@ -295,11 +295,11 @@ async function loadMyOrders(){
  if(!user){el.textContent="Please sign in to view orders.";return}
  el.textContent="Loading your orders…";
  let {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false});
- if(error&&(/hosting_launch_date|column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false}));}
+ if(error&&(/column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,created_at").order("created_at",{ascending:false}));}
  if(error){el.textContent="Could not load orders: "+error.message+" — please ask NOVATRIX to apply the latest database migration.";return}
  if(!data?.length){el.textContent="No orders yet.";return}
  const ids=data.map(o=>o.id);
- const {data:events,eventError}=await supabaseClient.from("order_status_history").select("order_id,status,note,changed_at").in("order_id",ids).order("changed_at",{ascending:true});
+ const {data:events,error:eventError}=await supabaseClient.from("order_status_history").select("order_id,status,note,changed_at").in("order_id",ids).order("changed_at",{ascending:true});
  const historyByOrder={};
  (events||[]).forEach(ev=>(historyByOrder[ev.order_id]??=[]).push(ev));
  el.innerHTML=data.map(o=>{
@@ -331,7 +331,7 @@ async function loadAdminOrders(){
  if(!user||user.app_metadata?.role!=="admin"){adminPanel.classList.add("hidden");return}
  adminPanel.classList.remove("hidden");adminMessage.textContent="Loading orders…";
  let {data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false}).limit(100);
- if(error&&(/hosting_launch_date|column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false}).limit(100));}
+ if(error&&(/column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,created_at").order("created_at",{ascending:false}).limit(100));}
  if(error){adminMessage.textContent="Admin order access unavailable: "+error.message+" — apply the latest database migration.";return}
  adminMessage.textContent=data.length+" order(s). Status changes are saved to the customer tracking timeline.";
  if(!data.length){adminOrders.innerHTML="<p class='muted'>No orders yet.</p>";return}
