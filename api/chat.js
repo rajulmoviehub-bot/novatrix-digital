@@ -1,8 +1,29 @@
+const chatRateLimits = new Map();
+function chatRateLimitKey(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return String(req.headers["x-real-ip"] || forwarded || "unknown").slice(0, 100);
+}
+function allowChatRequest(req) {
+  const now = Date.now(), key = chatRateLimitKey(req), windowMs = 5 * 60 * 1000, limit = 12;
+  const entry = chatRateLimits.get(key);
+  if (!entry || now - entry.startedAt >= windowMs) {
+    chatRateLimits.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  if (chatRateLimits.size > 5000) {
+    for (const [ip, value] of chatRateLimits) if (now - value.startedAt >= windowMs) chatRateLimits.delete(ip);
+  }
+  return true;
+}
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
   }
+
+  if (!allowChatRequest(req)) return res.status(429).json({ error: "Too many chat messages. Please wait a few minutes and try again." });
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
