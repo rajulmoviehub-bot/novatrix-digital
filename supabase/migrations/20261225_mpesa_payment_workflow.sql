@@ -28,6 +28,17 @@ create index if not exists orders_mpesa_status_idx
   on public.orders(mpesa_status, created_at desc);
 
 -- New orders must be created by the authenticated server endpoint, which
--- validates every SKU and calculates the price. This prevents client-side price tampering.
-drop policy if exists "Customers create own orders" on public.orders;
+-- validates every SKU and calculates the price. Remove every INSERT policy so
+-- browser clients cannot bypass the trusted server-side price calculation.
+do $
+declare policy_row record;
+begin
+  for policy_row in
+    select polname from pg_policy
+    where polrelid = 'public.orders'::regclass and polcmd = 'a'
+  loop
+    execute format('drop policy %I on public.orders', policy_row.polname);
+  end loop;
+end
+$;
 commit;
