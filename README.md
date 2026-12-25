@@ -40,6 +40,7 @@ Run these SQL files in Supabase SQL Editor in this order:
 
 1. `supabase/migrations/20261225_order_tracking.sql`
 2. `supabase/migrations/20261225_complete_order_workflow.sql`
+3. `supabase/migrations/20261225_hosting_renewal_automation.sql`
 
 The first migration creates the orders table and customer access policies. The second adds workflow statuses, order history, notifications, notification read RPC, admin policies and hosting launch/renewal date columns. In the admin order panel, record the actual website launch date; the dashboard calculates the three-month free-hosting end/renewal due date and displays it to the customer. If the table was already created manually, the migrations use `IF NOT EXISTS` for the table/columns where appropriate.
 
@@ -66,7 +67,7 @@ Do not paste the key into GitHub, the browser, or a public chat. API usage may i
 ## Payment, domain and hosting limitations
 
 - M-Pesa STK Push and trusted Daraja callback verification are not implemented. Orders are saved with `payment_pending`; the website must never mark an order paid until a trusted server verifies the payment.
-- Automatic recurring hosting billing is not implemented.
+- Automatic recurring hosting billing is not implemented. Renewal amount and due status can be calculated by the database; automatic invoice delivery needs a configured email/SMS provider. No automatic M-Pesa/card deduction is enabled.
 - Hosting activation/provisioning is not connected.
 - Domain availability, final registration/renewal price, purchase and registration must be manually confirmed. A quote request does not reserve or register a domain.
 - Namecheap API access was not approved for the current account, so do not rely on live registrar API quotes. Use manual checks and confirm the final price with the customer before payment.
