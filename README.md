@@ -41,7 +41,7 @@ Run these SQL files in Supabase SQL Editor in this order:
 1. `supabase/migrations/20261225_order_tracking.sql`
 2. `supabase/migrations/20261225_complete_order_workflow.sql`
 
-The first migration creates the orders table and customer access policies. The second adds workflow statuses, order history, notifications, notification read RPC and admin policies. If the table was already created manually, the migrations use `IF NOT EXISTS` for the table/columns where appropriate.
+The first migration creates the orders table and customer access policies. The second adds workflow statuses, order history, notifications, notification read RPC, admin policies and hosting launch/renewal date columns. In the admin order panel, record the actual website launch date; the dashboard calculates the three-month free-hosting end/renewal due date and displays it to the customer. If the table was already created manually, the migrations use `IF NOT EXISTS` for the table/columns where appropriate.
 
 To grant the admin dashboard role to the intended admin account, run this in Supabase SQL Editor after confirming the account exists:
 
