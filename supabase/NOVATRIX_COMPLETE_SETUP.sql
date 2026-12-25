@@ -434,7 +434,8 @@ create or replace function public.novatrix_hosting_renewal_paid_notice()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.hosting_renewal_status = 'active'
-     and old.hosting_renewal_status is distinct from new.hosting_renewal_status then
+     and (old.hosting_renewal_status is distinct from new.hosting_renewal_status
+          or old.hosting_last_payment_reference is distinct from new.hosting_last_payment_reference) then
     insert into public.notifications(user_id, title, body, type, link)
     values (
       new.user_id,
@@ -450,7 +451,7 @@ end;
 $$;
 drop trigger if exists novatrix_hosting_renewal_paid_notice on public.orders;
 create trigger novatrix_hosting_renewal_paid_notice
-after update of hosting_renewal_status on public.orders
+after update of hosting_renewal_status, hosting_last_payment_reference on public.orders
 for each row execute function public.novatrix_hosting_renewal_paid_notice();
 commit;
 
