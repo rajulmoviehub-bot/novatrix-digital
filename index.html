@@ -183,9 +183,11 @@ document.getElementById("reset").addEventListener("submit",async e=>{
 function hostingRenewalSummary(o){
  const amount=Number(o.hosting_renewal_amount_kes||0);
  const rate=amount?"KSh "+amount.toLocaleString("en-KE")+"/"+(o.hosting_renewal_period==="yearly"?"year":"month"):"normal hosting rate";
- if(!o.hosting_renewal_due_at)return "Hosting launch date will be recorded when your website goes live.";
+ if(!o.hosting_renewal_due_at)return "Hosting activation/launch date will be recorded by NOVATRIX.";
  const dueNow=new Date(o.hosting_renewal_due_at+"T00:00:00Z")<=new Date();
- return "Launch: "+o.hosting_launch_date+" · Free hosting through: "+(o.hosting_free_until||"pending")+" · Renewal due: "+o.hosting_renewal_due_at+" · "+(dueNow?"FREE PERIOD ENDED — normal renewal rate: ":"Upcoming renewal rate: ")+rate+" · Pay manually; no automatic deduction is enabled.";
+ const free=Number(o.hosting_free_months??3)>0;
+ const period=free?"Free hosting through: "+(o.hosting_free_until||"pending"):"No free period on this standalone hosting order.";
+ return "Activation/launch: "+o.hosting_launch_date+" · "+period+" · Renewal due: "+o.hosting_renewal_due_at+" · "+(dueNow?"RENEWAL DUE: ":"Upcoming renewal: ")+rate+" · Pay manually; no automatic deduction is enabled.";
 }
 async function loadMyOrders(){
  const el=document.getElementById("ordersList");
@@ -193,7 +195,7 @@ async function loadMyOrders(){
  const {data:{user}}=await supabaseClient.auth.getUser();
  if(!user){el.textContent="Please sign in to view orders.";return}
  el.textContent="Loading your orders…";
- const {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,created_at").order("created_at",{ascending:false});
+ const {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false});
  if(error){el.textContent="Could not load orders: "+error.message;return}
  if(!data?.length){el.textContent="No orders yet.";return}
  const ids=data.map(o=>o.id);
@@ -214,7 +216,7 @@ async function loadAdminOrders(){
  const {data:{user}}=await supabaseClient.auth.getUser();
  if(!user||user.app_metadata?.role!=="admin"){adminPanel.classList.add("hidden");return}
  adminPanel.classList.remove("hidden");adminMessage.textContent="Loading orders…";
- const {data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,created_at").order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false}).limit(100);
  if(error){adminMessage.textContent="Admin order access unavailable: "+error.message;return}
  adminMessage.textContent=data.length+" order(s). Status changes are saved to the customer tracking timeline.";
  if(!data.length){adminOrders.innerHTML="<p class='muted'>No orders yet.</p>";return}
