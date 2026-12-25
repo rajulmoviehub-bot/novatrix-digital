@@ -5,7 +5,7 @@ function settings() {
   const production = process.env.DARAJA_ENV === "production";
   const base = production ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
   const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_PASSKEY","SUPABASE_URL"];
-   if (!(process.env.DARAJA_SHORTCODE || process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_BUSINESS_SHORT_CODE)) required.push("DARAJA_TILL_NUMBER or DARAJA_BUSINESS_SHORT_CODE");
+   if (!(process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_SHORTCODE || process.env.DARAJA_BUSINESS_SHORT_CODE)) required.push("DARAJA_TILL_NUMBER or DARAJA_BUSINESS_SHORT_CODE");
   const missing = required.filter(key => !process.env[key]);
   if (!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
   return { base, missing };
@@ -114,7 +114,7 @@ module.exports = async function handler(req, res) {
 
     const token = await accessToken(cfg.base);
     const stamp = timestamp();
-    const shortcode = process.env.DARAJA_SHORTCODE || process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_BUSINESS_SHORT_CODE;
+    const shortcode = process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_SHORTCODE || process.env.DARAJA_BUSINESS_SHORT_CODE;
     const password = Buffer.from(shortcode + process.env.DARAJA_PASSKEY + stamp).toString("base64");
     const queryResponse = await fetch(cfg.base + "/mpesa/stkpushquery/v1/query", {
       method: "POST",
