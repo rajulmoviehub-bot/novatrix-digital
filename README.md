@@ -6,7 +6,7 @@ Responsive static website for a worldwide digital agency.
 - Home, services, website package prices, hosting plans, domain catalogue, portfolio concepts and customer account preview
 - Optional add-ons with image previews and automatic order-total calculation
 - Website order form with Kenyan phone-number validation and an M-Pesa payment-request placeholder
-- Selected Namecheap domain price catalogue with a fixed USD $2 display margin
+- Domain extension directory with payment together with website orders or separately
 - Light/dark theme and responsive mobile layout
 - Footer credit/link to https://novatrix.com
 
@@ -16,8 +16,8 @@ Responsive static website for a worldwide digital agency.
 - The three-month introductory offer and later standard-price transition are not automated yet because the standard post-promotion prices and promotion start date have not been configured.
 - Add-ons are optional and are included in the order total only when selected.
 
-## Domain catalogue notes
-The displayed prices are indicative first-year reference prices for selected popular TLDs, not a complete Namecheap catalogue or a live quote. Promotions, renewals, premium domains, taxes and availability may change. Verify current Namecheap price and availability before accepting payment. The $2 is added to the displayed reference price.
+## Domain directory notes
+The site lists popular generic and country-code domain extensions and accepts requests for other extensions. Customers can choose to pay for a domain together with a website order or separately, now or later. Availability and final registration/renewal pricing must be checked before requesting payment; domain registration is not automated.
 
 ## Important: backend still required
 This repository currently contains a static frontend. The order form calculates totals in the browser and prepares an order/payment summary only. It does not send an M-Pesa STK Push, collect payment, create an order in a database, activate hosting, register domains, or verify payment.
