@@ -111,7 +111,7 @@ module.exports = async function handler(req, res) {
         PhoneNumber: phone,
         CallBackURL: process.env.DARAJA_CALLBACK_URL,
         AccountReference: order.order_number.slice(0, 12),
-        TransactionDesc: "NOVATRIX " + order.order_number
+        TransactionDesc: "NOVATRIX"
       })
     });
     const stk = await stkResponse.json();
