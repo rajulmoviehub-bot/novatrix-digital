@@ -236,7 +236,7 @@ alter table public.orders
 alter table public.orders drop constraint if exists orders_hosting_renewal_period_check;
 alter table public.orders add constraint orders_hosting_renewal_period_check check (hosting_renewal_period in ('monthly','yearly'));
 alter table public.orders drop constraint if exists orders_hosting_renewal_status_check;
-alter table public.orders add constraint orders_hosting_renewal_status_check check (hosting_renewal_status in ('free','renewal_due','renewed','cancelled'));
+alter table public.orders add constraint orders_hosting_renewal_status_check check (hosting_renewal_status in ('free','active','renewal_due','renewed','cancelled'));
 alter table public.orders drop constraint if exists orders_hosting_free_months_check;
 alter table public.orders add constraint orders_hosting_free_months_check check (hosting_free_months between 0 and 3);
 
@@ -324,7 +324,7 @@ $$;
 revoke all on function public.novatrix_refresh_hosting_renewal_status() from public, anon, authenticated;
 grant execute on function public.novatrix_refresh_hosting_renewal_status() to service_role;
 create index if not exists orders_hosting_renewal_due_idx
-  on public.orders(hosting_renewal_due_at) where hosting_renewal_status = 'free';
+  on public.orders(hosting_renewal_due_at) where hosting_renewal_status in ('free','active');
 commit;
 
 -- To enable daily automatic renewal-status updates and in-site notifications:
