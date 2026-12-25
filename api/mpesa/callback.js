@@ -4,7 +4,7 @@ function reply(res, body) {
 function settings() {
   const production = process.env.DARAJA_ENV === "production";
   const base = production ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
-  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"];
+  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","SUPABASE_URL","SUPABASE_SECRET_KEY"];
   return { base, missing: required.filter(key => !process.env[key]) };
 }
 function timestamp() {
@@ -24,8 +24,8 @@ async function accessToken(base) {
 }
 async function db(path, method, body) {
   const base = process.env.SUPABASE_URL.replace(/\/$/, "");
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const headers = { apikey: key,  "Content-Type": "application/json" };
   if (body) headers.Prefer = "return=representation";
   const r = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text();
