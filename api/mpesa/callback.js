@@ -66,6 +66,12 @@ module.exports = async function handler(req, res) {
     const callback = payload.Body && payload.Body.stkCallback;
     if (!callback || !callback.CheckoutRequestID) return reply(res);
     const checkoutId = String(callback.CheckoutRequestID);
+    console.info("NOVATRIX Daraja callback received", {
+      environment: process.env.DARAJA_ENV === "production" ? "production" : "sandbox",
+      resultCode: String(callback.ResultCode ?? "pending"),
+      checkoutRequestCreated: Boolean(callback.CheckoutRequestID),
+      merchantRequestCreated: Boolean(callback.MerchantRequestID)
+    });
     const rows = await db("/rest/v1/orders?mpesa_checkout_request_id=eq." + encodeURIComponent(checkoutId) + "&select=id,order_number,total_kes,phone,mpesa_phone,mpesa_status,mpesa_merchant_request_id", "GET");
     const order = rows && rows[0];
     if (!order) {
@@ -127,10 +133,16 @@ module.exports = async function handler(req, res) {
         mpesa_result_code: String(query.ResultCode || "QUERY_PENDING"),
         mpesa_result_desc: "M-Pesa callback received; transaction verification is pending."
       });
-      console.warn("M-Pesa STK query has not confirmed payment for", order.order_number);
+      console.warn("NOVATRIX Daraja STK query not yet confirmed", {
+        orderNumber: order.order_number,
+        httpStatus: queryResponse.status,
+        resultCode: String(query.ResultCode ?? ""),
+        resultDescription: String(query.ResultDesc || query.errorMessage || "").slice(0, 160)
+      });
       return reply(res);
     }
 
+    console.info("NOVATRIX Daraja payment verified", { orderNumber: order.order_number, receiptPresent: Boolean(callbackReceipt) });
     await db("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
       status: "paid",
       payment_reference: callbackReceipt,
