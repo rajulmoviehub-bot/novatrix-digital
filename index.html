@@ -112,18 +112,18 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
  if(!user){note.textContent="Please register or sign in before submitting an order. Your order will be linked to your account.";document.getElementById("account").scrollIntoView({behavior:"smooth"});return}
  const items=cartItems.map(x=>x.name+" × "+x.qty+(x.unitKes?" — KSh "+x.unitKes+" each":" — included free now / price to be confirmed")+(x.details?" ("+x.details+")":"")).join("; ");
  const hostingItem=cartItems.find(x=>x.kind==="hosting");
- const hostingText=hostingItem?hostingItem.name+" — "+hostingItem.details:"Not selected";
- const selectedOption=hostingChoice.options[hostingChoice.selectedIndex];
- const billingPeriod=selectedOption?.dataset.term||"monthly";
- note.textContent="Saving your order securely…";
- const {data,error}=await supabaseClient.from("orders").insert({
-  user_id:user.id,customer_name:name,customer_email:email,country,phone,items,
-  project_notes:document.getElementById("orderDetails").value.trim(),total_kes:total,currency:currentCurrency,
-  hosting_plan:hostingText,hosting_renewal_period:billingPeriod,status:"payment_pending",
-  refund_policy_accepted:true,refund_policy_accepted_at:new Date().toISOString()
- }).select("id,order_number").single();
- if(error){note.textContent="Could not save order. Check that the complete Supabase setup and M-Pesa payment migration have been run. "+error.message;return}
- if(country==="KE"&&total>0){
+  note.textContent="Saving your order securely…";
+ const createResponse=await fetch("/api/orders/create",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await supabaseClient.auth.getSession()).data.session?.access_token},body:JSON.stringify({
+  country,customer_name:name,customer_email:email,phone,currency:currentCurrency,
+  project_notes:document.getElementById("orderDetails").value.trim(),
+  refund_policy_accepted:true,
+  order_items:cartItems.map(x=>({name:x.name,kind:x.kind,qty:x.qty,details:x.details}))
+ })});
+ let created;
+ try{created=await createResponse.json()}catch(_){created={error:"Order service returned an invalid response."}}
+ if(!createResponse.ok||!created.id){note.textContent="Could not save your order: "+(created.error||"Please try again.");return}
+ const data={id:created.id,order_number:created.order_number};
+ if(country==="KE"&&created.total_kes>0&&!created.requires_manual_quote){
   note.textContent="Order "+data.order_number+" saved. Requesting M-Pesa STK Push…";
   try{
    const session=await supabaseClient.auth.getSession();
@@ -133,7 +133,7 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
    if(!payment.ok)note.textContent="Order "+data.order_number+" saved as payment pending. M-Pesa request was not started: "+(result.error||"Please contact NOVATRIX to complete payment.");
    else note.textContent="M-Pesa STK Push sent for order "+data.order_number+". "+(result.customer_message||"Check your phone and enter your M-Pesa PIN. Your order becomes paid only after Daraja verification.");
   }catch(error){note.textContent="Order "+data.order_number+" saved as payment pending, but the M-Pesa request could not be reached. Please contact NOVATRIX before trying again."}
- }else if(total===0){
+ }else if(created.requires_manual_quote||created.total_kes===0){
   note.textContent="Order "+data.order_number+" saved. Your domain or custom quote request needs manual availability and price confirmation before payment.";
  }else{
   note.textContent="Order "+data.order_number+" saved as payment pending. NOVATRIX will confirm the payment method and amount with you before work begins.";
