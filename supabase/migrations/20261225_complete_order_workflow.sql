@@ -106,17 +106,36 @@ begin
     '#account'
   );
 
-  if tg_op = 'UPDATE' then
-    new.updated_at := now();
-  end if;
   return new;
 end;
 $$;
 
-drop trigger if exists novatrix_order_workflow_event on public.orders;
-create trigger novatrix_order_workflow_event
-  after insert or update of status on public.orders
+drop trigger if exists novatrix_order_insert_event on public.orders;
+create trigger novatrix_order_insert_event
+  after insert on public.orders
   for each row execute function public.novatrix_order_workflow_event();
+
+drop trigger if exists novatrix_order_status_event on public.orders;
+create trigger novatrix_order_status_event
+  after update of status on public.orders
+  for each row
+  when (old.status is distinct from new.status)
+  execute function public.novatrix_order_workflow_event();
+
+create or replace function public.novatrix_touch_order_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.updated_at := now();
+  return new;
+end;
+$;
+drop trigger if exists novatrix_touch_order_updated_at on public.orders;
+create trigger novatrix_touch_order_updated_at
+  before update on public.orders
+  for each row execute function public.novatrix_touch_order_updated_at();
 
 -- Add notifications to Realtime only if the publication exists and the table is not already included.
 do $$
