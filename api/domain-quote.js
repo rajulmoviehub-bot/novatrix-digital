@@ -2,8 +2,6 @@
 // Configure these as Vercel Environment Variables; never put credentials in browser code:
 // NAMECHEAP_API_USER, NAMECHEAP_API_KEY, NAMECHEAP_USERNAME, NAMECHEAP_CLIENT_IP
 // NAMECHEAP_SANDBOX=true uses the Namecheap sandbox (test data, not live retail prices).
-const https = require("https");
-
 function attr(xml, name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const m = xml.match(new RegExp("\\b" + escaped + '="([^"]*)"'));
