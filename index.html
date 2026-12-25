@@ -170,6 +170,7 @@ async function connectNotificationUpdates(){
 }
 
 supabaseClient?.auth.onAuthStateChange((_event,session)=>{if(document.getElementById("ordersList"))loadMyOrders();connectNotificationUpdates();if(session?.user)loadAdminOrders();else document.getElementById("adminPanel")?.classList.add("hidden")});
-document.getElementById("chatToggle").addEventListener("click",()=>document.getElementById("chatPanel").classList.toggle("hidden"));\ndocument.getElementById("sendChat").addEventListener("click",()=>{const msg=document.getElementById("chatMessage").value.trim();if(!msg){document.getElementById("chatMessage").focus();return}window.open("https://wa.me/25418378824?text="+encodeURIComponent(msg),"_blank","noopener")});
+document.getElementById("chatToggle").addEventListener("click",()=>document.getElementById("chatPanel").classList.toggle("hidden"));
+document.getElementById("sendChat").addEventListener("click",()=>{const msg=document.getElementById("chatMessage").value.trim();if(!msg){document.getElementById("chatMessage").focus();return}window.open("https://wa.me/25418378824?text="+encodeURIComponent(msg),"_blank","noopener")});
 
 </script></body></html>
