@@ -37,7 +37,7 @@ async function supabaseRequest(path, method, body) {
   const base = process.env.SUPABASE_URL.replace(/\/$/, "");
   const headers = {
     apikey: (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY),
-    
+    Authorization: "Bearer " + (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY),
     "Content-Type": "application/json"
   };
   if (body) headers.Prefer = "return=representation";
