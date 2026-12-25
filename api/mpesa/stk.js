@@ -71,10 +71,14 @@ module.exports = async function handler(req, res) {
 
     const orderId = String((req.body && req.body.order_id) || "");
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return response(res, 400, { error: "Invalid order reference." });
-    const rows = await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,user_id,total_kes,currency,country,phone,status,mpesa_status", "GET");
+    const rows = await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,user_id,total_kes,country,phone,status,mpesa_status,order_items,requires_manual_quote", "GET");
     const order = rows && rows[0];
     if (!order) return response(res, 404, { error: "Order not found for this account." });
-    if (order.country !== "KE" || order.currency !== "KES") return response(res, 400, { error: "M-Pesa STK Push is available for Kenyan KES orders only." });
+    if (order.country !== "KE") return response(res, 400, { error: "M-Pesa STK Push is available for Kenyan orders only." });
+    if (order.requires_manual_quote) return response(res, 400, { error: "This order includes a domain or item that needs a manual quote. NOVATRIX must confirm the full amount before payment." });
+    if (!Array.isArray(order.order_items) || !order.order_items.length) return response(res, 409, { error: "This order has no verified item-price breakdown. Please recreate it after the checkout update." });
+    const verifiedTotal = order.order_items.reduce((sum, item) => sum + (Number(item.unit_kes) * Number(item.qty)), 0);
+    if (!Number.isFinite(verifiedTotal) || verifiedTotal < 1 || Math.round(verifiedTotal) !== Math.round(Number(order.total_kes))) return response(res, 409, { error: "The server could not verify the order total. Please contact NOVATRIX." });
     if (!Number.isFinite(Number(order.total_kes)) || Number(order.total_kes) < 1) return response(res, 400, { error: "This order has no payable amount. Request a manual quote first." });
     if (order.status === "paid" || order.mpesa_status === "paid") return response(res, 409, { error: "This order is already marked as paid." });
     if (order.mpesa_status === "initiated" || order.mpesa_status === "verification_pending") return response(res, 409, { error: "An M-Pesa request is already pending for this order. Check your phone before retrying." });
