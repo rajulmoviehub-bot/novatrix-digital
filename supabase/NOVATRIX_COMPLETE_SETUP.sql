@@ -1,7 +1,6 @@
 -- NOVATRIX DIGITAL — ONE-TIME COMPLETE SUPABASE SETUP
 -- Paste this entire file into Supabase SQL Editor and run once.
--- Includes orders, secure customer/admin access, status tracking, notifications,
--- refund-policy acceptance and 3-month free-hosting renewal calculations.
+-- Orders, secure customer/admin access, tracking, notifications, refund acceptance, and hosting renewals.
 
 -- ===== BEGIN supabase/migrations/20261225_order_tracking.sql =====
 -- NOVATRIX DIGITAL customer order tracking. Run in Supabase SQL Editor.
@@ -255,10 +254,7 @@ begin
   elsif plan_text ilike '%business%' then monthly_amount := 600;
   else monthly_amount := 300;
   end if;
-  period_text := case
-    when plan_text ilike '%yearly%' or plan_text ilike '%per year%' or plan_text ilike '%/year%' then 'yearly'
-    else coalesce(new.hosting_renewal_period, 'monthly')
-  end;
+  period_text := coalesce(new.hosting_renewal_period, 'monthly');
   due_date := (new.hosting_launch_date + interval '3 months')::date;
   new.hosting_free_until := due_date - 1;
   new.hosting_renewal_due_at := due_date;
