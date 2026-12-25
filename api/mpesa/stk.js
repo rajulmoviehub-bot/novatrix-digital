@@ -1,0 +1,130 @@
+function response(res, code, body) {
+  return res.status(code).json(body);
+}
+function config() {
+  const env = process.env.DARAJA_ENV === "production" ? "production" : "sandbox";
+  const base = env === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
+  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","DARAJA_CALLBACK_URL","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"];
+  const missing = required.filter(name => !process.env[name]);
+  return { base, missing };
+}
+function eatTimestamp() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + values.month + values.day + values.hour + values.minute + values.second;
+}
+function normalizePhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (/^0[17]\d{8}$/.test(digits)) return "254" + digits.slice(1);
+  if (/^254[17]\d{8}$/.test(digits)) return digits;
+  if (/^[17]\d{8}$/.test(digits)) return "254" + digits;
+  return "";
+}
+async function getToken(base) {
+  const credentials = Buffer.from(process.env.DARAJA_CONSUMER_KEY + ":" + process.env.DARAJA_CONSUMER_SECRET).toString("base64");
+  const url = base + "/oauth/v1/generate?grant_type=client_credentials";
+  const result = await fetch(url, { headers: { Authorization: "Basic " + credentials } });
+  const data = await result.json();
+  if (!result.ok || !data.access_token) throw new Error("Could not authenticate with M-Pesa Daraja.");
+  return data.access_token;
+}
+async function supabaseRequest(path, method, body) {
+  const base = process.env.SUPABASE_URL.replace(/\/$/, "");
+  const headers = {
+    apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: "Bearer " + process.env.SUPABASE_SERVICE_ROLE_KEY,
+    "Content-Type": "application/json"
+  };
+  if (body) headers.Prefer = "return=representation";
+  const result = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const text = await result.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) {}
+  if (!result.ok) throw new Error((data && data.message) || "Could not access the order database.");
+  return data;
+}
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return response(res, 405, { error: "Method not allowed." });
+  }
+  const settings = config();
+  if (settings.missing.length) return response(res, 503, {
+    error: "M-Pesa setup is incomplete. Configure the Daraja and Supabase server environment variables in Vercel.",
+    missing: settings.missing
+  });
+  try {
+    const authorization = req.headers.authorization || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!token) return response(res, 401, { error: "Please sign in before requesting M-Pesa payment." });
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+    if (!publishableKey) return response(res, 503, { error: "Supabase publishable/anon key is not configured on the server." });
+    const authResponse = await fetch(process.env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/user", {
+      headers: { apikey: publishableKey, Authorization: "Bearer " + token }
+    });
+    const user = await authResponse.json();
+    if (!authResponse.ok || !user.id) return response(res, 401, { error: "Your session has expired. Please sign in again." });
+
+    const orderId = String((req.body && req.body.order_id) || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) return response(res, 400, { error: "Invalid order reference." });
+    const rows = await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,user_id,total_kes,currency,country,phone,status,mpesa_status", "GET");
+    const order = rows && rows[0];
+    if (!order) return response(res, 404, { error: "Order not found for this account." });
+    if (order.country !== "KE" || order.currency !== "KES") return response(res, 400, { error: "M-Pesa STK Push is available for Kenyan KES orders only." });
+    if (!Number.isFinite(Number(order.total_kes)) || Number(order.total_kes) < 1) return response(res, 400, { error: "This order has no payable amount. Request a manual quote first." });
+    if (order.status === "paid" || order.mpesa_status === "paid") return response(res, 409, { error: "This order is already marked as paid." });
+    if (order.mpesa_status === "initiated" || order.mpesa_status === "verification_pending") return response(res, 409, { error: "An M-Pesa request is already pending for this order. Check your phone before retrying." });
+
+    const phone = normalizePhone(order.phone);
+    if (!phone) return response(res, 400, { error: "The order phone number is not a valid Kenyan M-Pesa number." });
+    const amount = Math.round(Number(order.total_kes));
+    const timestamp = eatTimestamp();
+    const shortcode = process.env.DARAJA_SHORTCODE;
+    const password = Buffer.from(shortcode + process.env.DARAJA_PASSKEY + timestamp).toString("base64");
+    const accessToken = await getToken(settings.base);
+    const stkResponse = await fetch(settings.base + "/mpesa/stkpush/v1/processrequest", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        BusinessShortCode: shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        TransactionType: process.env.DARAJA_TRANSACTION_TYPE || "CustomerPayBillOnline",
+        Amount: amount,
+        PartyA: phone,
+        PartyB: shortcode,
+        PhoneNumber: phone,
+        CallBackURL: process.env.DARAJA_CALLBACK_URL,
+        AccountReference: order.order_number.slice(0, 12),
+        TransactionDesc: "NOVATRIX " + order.order_number
+      })
+    });
+    const stk = await stkResponse.json();
+    if (!stkResponse.ok || String(stk.ResponseCode) !== "0" || !stk.CheckoutRequestID) {
+      const reason = stk.errorMessage || stk.ResponseDescription || "M-Pesa could not start the payment request.";
+      await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
+        mpesa_status: "failed", mpesa_result_desc: String(reason).slice(0, 500), mpesa_phone: phone
+      });
+      return response(res, 502, { error: reason });
+    }
+    await supabaseRequest("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
+      mpesa_status: "initiated",
+      mpesa_checkout_request_id: stk.CheckoutRequestID,
+      mpesa_merchant_request_id: stk.MerchantRequestID || null,
+      mpesa_phone: phone,
+      mpesa_result_desc: "STK Push sent. Awaiting customer confirmation and verified callback."
+    });
+    return response(res, 200, {
+      ok: true,
+      order_number: order.order_number,
+      customer_message: stk.CustomerMessage || "Check your phone and enter your M-Pesa PIN to complete payment."
+    });
+  } catch (error) {
+    console.error("NOVATRIX STK error:", error);
+    return response(res, 500, { error: error.message || "Unable to initiate M-Pesa payment." });
+  }
+};
