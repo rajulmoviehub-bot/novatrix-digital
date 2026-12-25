@@ -1,0 +1,73 @@
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Method not allowed." });
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: "AI setup is incomplete. Please add OPENAI_API_KEY in Vercel project environment variables." });
+  }
+
+  try {
+    const body = req.body || {};
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    if (!message || message.length > 2000) {
+      return res.status(400).json({ error: "Please enter a message under 2,000 characters." });
+    }
+
+    const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
+    const safeHistory = history
+      .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+      .map(item => ({ role: item.role, content: item.content.slice(0, 2000) }));
+
+    const instructions = [
+      "You are NOVATRIX AI, the friendly website sales and support assistant for NOVATRIX DIGITAL, a worldwide digital agency.",
+      "Help visitors with website packages, web design, e-commerce, web apps, logo design, optional add-ons, domains, hosting, order process and general support.",
+      "Known website package prices in Kenyan shillings: Starter landing page KSh 2,000; Business website KSh 5,000; Online store KSh 12,000; Advanced website KSh 20,000.",
+      "Hosting prices: Starter KSh 300 monthly or KSh 3,000 yearly; Business KSh 600 monthly or KSh 6,000 yearly; Pro KSh 1,200 monthly or KSh 12,000 yearly; Advanced KSh 2,500 monthly or KSh 25,000 yearly.",
+      "Add-ons include animated logo KSh 1,500; website animations KSh 2,000; sound effects KSh 500; background music KSh 500; Google Maps KSh 1,000; live chat KSh 1,000; WhatsApp integration KSh 500; extra page KSh 500; basic SEO KSh 1,000; payment integration KSh 2,000. If unsure about an add-on price, say the team must confirm.",
+      "Customers can order website packages, hosting, logo design, add-ons, or a domain alone. They can add multiple products to the shopping cart and submit one order.",
+      "Domain prices and availability are indicative only and must be manually checked before payment. Never claim a domain is available or reserved.",
+      "Estimated website delivery is 1–5 working days after payment is confirmed and all required content and access are received. Do not guarantee delivery dates.",
+      "The website currently does not have a live M-Pesa STK Push integration. Never claim payment has been received or verified. Orders may be submitted as payment pending.",
+      "Hosting provisioning is not yet automatically connected. Do not claim hosting has been activated.",
+      "Do not invent policies, discounts, services, order statuses, customer records, or commitments. For account-specific order tracking, payment issues, refunds, or complex requests, direct the visitor to the human team via the WhatsApp link https://wa.me/zafaracadem?s=t.",
+      "Use concise, helpful language. Respond in the language the visitor uses. If you do not know, say so clearly."
+    ].join(" ");
+
+    const apiResponse = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + apiKey
+      },
+      body: JSON.stringify({
+        model: "gpt-5.5",
+        instructions,
+        input: [...safeHistory, { role: "user", content: message }],
+        max_output_tokens: 450
+      })
+    });
+
+    const data = await apiResponse.json();
+    if (!apiResponse.ok) {
+      console.error("OpenAI API error:", data);
+      return res.status(502).json({ error: "The AI service could not answer right now. Please try again shortly." });
+    }
+
+    const reply = (data.output || [])
+      .filter(item => item.type === "message")
+      .flatMap(item => item.content || [])
+      .filter(item => item.type === "output_text")
+      .map(item => item.text)
+      .join("\n")
+      .trim();
+
+    if (!reply) return res.status(502).json({ error: "The AI returned an empty response. Please try again." });
+    return res.status(200).json({ reply });
+  } catch (error) {
+    console.error("NOVATRIX AI error:", error);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+}
