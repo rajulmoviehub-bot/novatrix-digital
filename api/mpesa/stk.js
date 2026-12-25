@@ -4,7 +4,7 @@ function response(res, code, body) {
 function config() {
   const env = process.env.DARAJA_ENV === "production" ? "production" : "sandbox";
   const base = env === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
-  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","DARAJA_CALLBACK_URL","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"];
+  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","DARAJA_CALLBACK_URL","SUPABASE_URL","SUPABASE_SECRET_KEY"];
   const missing = required.filter(name => !process.env[name]);
   return { base, missing };
 }
@@ -34,8 +34,8 @@ async function getToken(base) {
 async function supabaseRequest(path, method, body) {
   const base = process.env.SUPABASE_URL.replace(/\/$/, "");
   const headers = {
-    apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: "Bearer " + process.env.SUPABASE_SERVICE_ROLE_KEY,
+    apikey: (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY),
+    
     "Content-Type": "application/json"
   };
   if (body) headers.Prefer = "return=representation";
