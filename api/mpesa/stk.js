@@ -4,7 +4,8 @@ function response(res, code, body) {
 function config() {
   const env = process.env.DARAJA_ENV === "production" ? "production" : "sandbox";
   const base = env === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
-  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_SHORTCODE","DARAJA_PASSKEY","DARAJA_CALLBACK_URL","SUPABASE_URL"];
+  const required = ["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_PASSKEY","DARAJA_CALLBACK_URL","SUPABASE_URL"];
+  if (!(process.env.DARAJA_SHORTCODE || process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_BUSINESS_SHORT_CODE)) required.push("DARAJA_TILL_NUMBER or DARAJA_BUSINESS_SHORT_CODE");
   const missing = required.filter(name => !process.env[name]);
   if (!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
   return { base, missing };
@@ -94,7 +95,7 @@ module.exports = async function handler(req, res) {
     claimedOrderId = order.id;
     const amount = Math.round(Number(order.total_kes));
     const timestamp = eatTimestamp();
-    const shortcode = process.env.DARAJA_SHORTCODE;
+    const shortcode = process.env.DARAJA_SHORTCODE || process.env.DARAJA_TILL_NUMBER || process.env.DARAJA_BUSINESS_SHORT_CODE;
     const password = Buffer.from(shortcode + process.env.DARAJA_PASSKEY + timestamp).toString("base64");
     const accessToken = await getToken(settings.base);
     const stkResponse = await fetch(settings.base + "/mpesa/stkpush/v1/processrequest", {
@@ -104,7 +105,7 @@ module.exports = async function handler(req, res) {
         BusinessShortCode: shortcode,
         Password: password,
         Timestamp: timestamp,
-        TransactionType: process.env.DARAJA_TRANSACTION_TYPE || "CustomerPayBillOnline",
+        TransactionType: process.env.DARAJA_TRANSACTION_TYPE || "CustomerBuyGoodsOnline",
         Amount: amount,
         PartyA: phone,
         PartyB: shortcode,
