@@ -888,18 +888,26 @@ document.getElementById("chatMessage").addEventListener("keydown",event=>{if(eve
 
 <script>
 (function(){
- function mountCustomerAccess(){
-  var gate=document.getElementById("authGateContent");
+ function showRegistrationAfterWelcome(){
+  var gate=document.getElementById("authGate");
+  var slot=document.getElementById("authGateContent");
   var panel=document.getElementById("authPanel");
-  if(!gate||!panel)return;
-  if(panel.parentElement!==gate)gate.appendChild(panel);
-  panel.classList.remove("hidden");
-  panel.style.display="block";
-  var login=document.getElementById("login");
-  if(login&&!login.classList.contains("hidden"))login.style.display="grid";
+  if(!gate||!slot||!panel)return;
+  if(panel.parentElement!==slot)slot.appendChild(panel);
+  panel.style.display="none";
+  panel.setAttribute("aria-hidden","true");
+  window.setTimeout(function(){
+   panel.classList.remove("hidden");
+   panel.style.display="block";
+   panel.removeAttribute("aria-hidden");
+   var registerTab=panel.querySelector('[data-tab="register"]');
+   if(registerTab)registerTab.click();
+   var firstField=document.getElementById("registerName");
+   if(firstField)firstField.focus({preventScroll:true});
+  },5000);
  }
- mountCustomerAccess();
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mountCustomerAccess,{once:true});
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",showRegistrationAfterWelcome,{once:true});
+ else showRegistrationAfterWelcome();
 })();
 </script>
 </body></html>
