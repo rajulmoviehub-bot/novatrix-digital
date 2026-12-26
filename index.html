@@ -403,11 +403,15 @@ async function setCurrency(code){
  });
 }
 function detectedCurrency(){const locale=Intl.DateTimeFormat().resolvedOptions().locale||"en-KE";const region=(locale.match(/-([A-Z]{2})(?:-|$)/)||[])[1];return ({KE:"KES",US:"USD",GB:"GBP",DE:"EUR",FR:"EUR",ES:"EUR",IT:"EUR",NL:"EUR",IE:"EUR",UG:"UGX",TZ:"TZS"})[region]||"KES"}
-// The live checkout is review-only; initialize display currency without the removed legacy selector.
-orderCountry?.addEventListener("change",updateOrderTotal);
+// The live checkout is review-only; the selected country controls the display currency.
+const currencyByCountry={KE:"KES",UG:"UGX",TZ:"TZS",RW:"RWF",US:"USD",GB:"GBP",CA:"CAD",AU:"AUD",ZA:"ZAR",NG:"NGN",GH:"GHS",IN:"INR",AE:"AED",SA:"SAR",DE:"EUR",FR:"EUR",IT:"EUR",ES:"EUR",NL:"EUR",IE:"EUR",CH:"CHF",SE:"SEK",NO:"NOK",DK:"DKK",PL:"PLN",JP:"JPY",CN:"CNY",SG:"SGD",MY:"MYR",BR:"BRL",MX:"MXN",OTHER:"USD"};
+orderCountry?.addEventListener("change",()=>{
+ setCurrency(currencyByCountry[orderCountry.value]||"KES");
+ updateOrderTotal();
+});
 const currencyStatus=document.getElementById("currencyStatus");
-if(currencyStatus)currencyStatus.textContent="Display currency: KSh (KES). Payments are currently paused.";
-setCurrency(detectedCurrency());
+if(currencyStatus)currencyStatus.textContent=orderCountry?.value?"Updating display currency…":"Choose your country to set the display currency. Showing KSh (KES) until then.";
+setCurrency(currencyByCountry[orderCountry?.value]||"KES");
 updateOrderTotal();
 document.getElementById("orderForm").addEventListener("submit",async e=>{
  e.preventDefault();
@@ -752,7 +756,9 @@ async function loadProjectMessages(){
    const body=legacyPaymentPrompt?'<p class="muted">Previous payment prompt — obsolete. Payment collection is currently paused. Please ignore this old message.</p>':'<p>'+escapeNotificationText(m.message)+'</p>';
    return '<div class="notification-item"><b>'+escapeNotificationText(m.message_type==='admin'?'NOVATRIX team':'You')+'</b>'+body+'<small>'+new Date(m.created_at).toLocaleString()+'</small></div>';
   }).join('')||'<p class="muted">No messages yet.</p>';
-  return '<article class="card" style="margin:10px 0"><b>'+escapeNotificationText(p.website_name||p.package_name||'Website project')+'</b><p class="muted">Status: '+escapeNotificationText(p.status||'received')+'</p>'+list+'<form class="project-message-form" data-project-id="'+escapeNotificationText(p.id)+'"><textarea class="field" name="message" rows="2" maxlength="2000" required placeholder="Write a message to NOVATRIX"></textarea><button class="btn" type="submit">Send message</button></form></article>';
+  const projectStatus=String(p.status||"received");
+  const projectStatusLabel=projectStatus.toLowerCase()==="approved"?"Approved — project status only; payment is not confirmed.":projectStatus.replaceAll("_"," ");
+  return '<article class="card" style="margin:10px 0"><b>'+escapeNotificationText(p.website_name||p.package_name||'Website project')+'</b><p class="muted">Project status: '+escapeNotificationText(projectStatusLabel)+'</p>'+list+'<form class="project-message-form" data-project-id="'+escapeNotificationText(p.id)+'"><textarea class="field" name="message" rows="2" maxlength="2000" required placeholder="Write a message to NOVATRIX"></textarea><button class="btn" type="submit">Send message</button></form></article>';
  }).join('');
  root.querySelectorAll(".project-message-form").forEach(form=>form.addEventListener("submit",async e=>{
   e.preventDefault();const button=form.querySelector("button"),message=form.elements.message.value.trim();if(!message)return;
