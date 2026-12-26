@@ -424,7 +424,7 @@ function setCustomerWelcome(user){
  const heading=document.getElementById("customerWelcome");if(!heading)return;
  const meta=user?.user_metadata||{},name=meta.full_name||meta.name||meta.customer_name||"";
  const emailName=String(user?.email||"").split("@")[0].replace(/[._-]+/g," ").trim();
- heading.textContent=user?"Welcome, "+(name||emailName||"Customer"):"My NOVATRIX workspace";
+ heading.textContent=user?"Welcome back, "+(name||emailName||"Customer"):"My NOVATRIX workspace";
 }
 function setCustomerAuthStatus(state,user,error){
  const status=document.getElementById("customerAuthStatus"),title=document.getElementById("accountStateTitle"),detail=document.getElementById("accountStateDetail"),dot=document.getElementById("accountStateDot");
@@ -442,7 +442,7 @@ async function loadCustomerProfileName(user){
   const {data}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).maybeSingle();
   name=data?.full_name||"";
  }
- if(name){const h=document.getElementById("customerWelcome");if(h)h.textContent="Welcome, "+name;}
+ if(name){const h=document.getElementById("customerWelcome");if(h)h.textContent="Welcome back, "+name;}
 }
 function loadCustomerWorkspace(){
  const loading='<p class="notification-empty">Loading your account data…</p>';
