@@ -507,12 +507,23 @@ document.getElementById("register").addEventListener("submit",async e=>{
  const email=document.getElementById("registerEmail").value.trim();
  const password=document.getElementById("registerPassword").value;
  const confirmPassword=document.getElementById("registerPasswordConfirm").value;
+ if(!fullName){authMessage.textContent="Enter your full name.";return}
  if(password.length<8){authMessage.textContent="Choose a password with at least 8 characters.";return}
  if(password!==confirmPassword){authMessage.textContent="The passwords do not match. Please check and try again.";return}
+ const button=e.submitter;if(button)button.disabled=true;
  authMessage.textContent="Creating your account…";
- const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:fullName},emailRedirectTo:window.location.origin}});
- if(error){authMessage.textContent="Registration failed: "+error.message;return}
- if(data.session){setAccountSession(data.user);document.getElementById("register").reset();setTimeout(()=>document.getElementById("customerDashboard")?.scrollIntoView({behavior:"smooth",block:"start"}),350)}else{authMessage.textContent="Your registration has been received. Check your inbox (and spam folder) for the email confirmation link, then return here to sign in."}
+ try{
+  const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:fullName,display_name:fullName},emailRedirectTo:window.location.origin+"/"}});
+  if(error)throw error;
+  if(data.session){
+   setAccountSession(data.user);document.getElementById("register").reset();
+   authMessage.textContent="Account created successfully. Welcome to NOVATRIX.";
+   setTimeout(()=>document.getElementById("customerDashboard")?.scrollIntoView({behavior:"smooth",block:"start"}),350);
+  }else{
+   authMessage.textContent="Registration received. Check your inbox and spam folder for the confirmation email. Confirm your address, then return here to sign in.";
+  }
+ }catch(err){authMessage.textContent="Registration failed: "+(err.message||"Please check your details and try again.")}
+ finally{if(button)button.disabled=false}
 });
 document.getElementById("reset").dataset.authBound="true";
 document.getElementById("reset").addEventListener("submit",async e=>{
