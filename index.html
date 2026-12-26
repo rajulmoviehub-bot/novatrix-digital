@@ -542,7 +542,7 @@ async function loadMyOrders(){
  }).join("");
  if(eventError)el.insertAdjacentHTML("afterbegin","<p class='notice'>Status history is not available yet. Run the complete order workflow migration.</p>");
 }
-document.getElementById("refreshOrders").addEventListener("click",()=>{loadMyOrders();loadCustomerTransactions();loadProjectMessages();loadMyConsultationBookings()});
+
 const paymentMethodSelect=document.getElementById("paymentMethod");
 const remitlyPaymentBox=document.getElementById("remitlyPaymentBox");
 const mpesaPhoneBox=document.getElementById("mpesaPhoneBox");
