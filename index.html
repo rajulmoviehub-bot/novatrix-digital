@@ -413,6 +413,40 @@ document.getElementById("reset").addEventListener("submit",async e=>{
  authMessage.textContent="If an account exists for "+email+", a password recovery link has been sent. Check your inbox.";
 });
 
+// Restore an existing login on page load and keep account-only features in sync.
+if(supabaseClient){
+ supabaseClient.auth.onAuthStateChange((event,session)=>{
+  const user=session?.user||null;
+  setAccountSession(user);
+  if(user){
+   authMessage.textContent="You are signed in as "+user.email+". Your NOVATRIX dashboard is ready.";
+   const name=user.user_metadata?.full_name||"";
+   const bookingName=document.getElementById("bookingName");
+   const bookingEmail=document.getElementById("bookingEmail");
+   if(bookingName&&!bookingName.value&&name)bookingName.value=name;
+   if(bookingEmail&&!bookingEmail.value)bookingEmail.value=user.email||"";
+   const bookingMessage=document.getElementById("bookingMessage");
+   if(bookingMessage)bookingMessage.textContent="Signed in. You can request a consultation.";
+   loadMyConsultationBookings();loadCustomerTransactions();loadProjectMessages();
+  }else{
+   authMessage.textContent="Account service is ready. Sign in or create an account.";
+   const bookingMessage=document.getElementById("bookingMessage");
+   if(bookingMessage)bookingMessage.textContent="Sign in to submit a consultation request.";
+  }
+ });
+ supabaseClient.auth.getSession().then(({data,error})=>{
+  if(error){authMessage.textContent="Could not restore your account session: "+error.message;return}
+  const user=data.session?.user||null;
+  setAccountSession(user);
+  if(user){
+   authMessage.textContent="You are signed in as "+user.email+". Your NOVATRIX dashboard is ready.";
+   const bookingMessage=document.getElementById("bookingMessage");
+   if(bookingMessage)bookingMessage.textContent="Signed in. You can request a consultation.";
+   loadMyConsultationBookings();loadCustomerTransactions();loadProjectMessages();
+  }
+ });
+}
+
 function hostingRenewalSummary(o){
  const amount=Number(o.hosting_renewal_amount_kes||0);
  const rate=amount?"KSh "+amount.toLocaleString("en-KE")+"/"+(o.hosting_renewal_period==="yearly"?"year":"month"):"normal hosting rate";
