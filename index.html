@@ -379,6 +379,7 @@ try{
  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
  authMessage.textContent="Secure account connection is ready. You can register or sign in.";
 }catch(err){authMessage.textContent="Account connection unavailable: "+err.message}
+document.getElementById("login").dataset.authBound="true";
 document.getElementById("login").addEventListener("submit",async e=>{
  e.preventDefault();if(!supabaseClient){authMessage.textContent="Account service is unavailable. Refresh and try again.";return}
  const email=document.getElementById("loginEmail").value.trim();
@@ -388,6 +389,7 @@ document.getElementById("login").addEventListener("submit",async e=>{
  if(error){authMessage.textContent="Login failed: "+error.message;return}
  setAccountSession(data.user);document.getElementById("accountSignedIn")?.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>document.getElementById("customerDashboard")?.scrollIntoView({behavior:"smooth",block:"start"}),350);
 });
+document.getElementById("register").dataset.authBound="true";
 document.getElementById("register").addEventListener("submit",async e=>{
  e.preventDefault();if(!supabaseClient){authMessage.textContent="Account service is unavailable. Refresh and try again.";return}
  const fullName=document.getElementById("registerName").value.trim();
@@ -401,6 +403,7 @@ document.getElementById("register").addEventListener("submit",async e=>{
  if(error){authMessage.textContent="Registration failed: "+error.message;return}
  if(data.session){setAccountSession(data.user);document.getElementById("register").reset();setTimeout(()=>document.getElementById("customerDashboard")?.scrollIntoView({behavior:"smooth",block:"start"}),350)}else{authMessage.textContent="Your registration has been received. Check your inbox (and spam folder) for the email confirmation link, then return here to sign in."}
 });
+document.getElementById("reset").dataset.authBound="true";
 document.getElementById("reset").addEventListener("submit",async e=>{
  e.preventDefault();if(!supabaseClient){authMessage.textContent="Account service is unavailable. Refresh and try again.";return}
  const email=document.getElementById("resetEmail").value.trim();
@@ -729,5 +732,59 @@ document.getElementById("chatMessage").addEventListener("keydown",event=>{if(eve
 
 </script><script>
 (()=>{const menu=document.getElementById('siteSidebar'),toggle=document.getElementById('siteMenuToggle'),backdrop=document.getElementById('siteMenuBackdrop');if(!menu||!toggle||!backdrop)return;const close=()=>{menu.classList.remove('is-open');backdrop.classList.remove('is-open');menu.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation menu');toggle.textContent='☰';document.body.style.overflow='';};const open=()=>{menu.classList.add('is-open');backdrop.classList.add('is-open');menu.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Close navigation menu');toggle.textContent='✕';document.body.style.overflow='hidden';};toggle.addEventListener('click',()=>menu.classList.contains('is-open')?close():open());backdrop.addEventListener('click',close);menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',close));document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});})();
+</script>
+
+<script>
+(()=> {
+ const msg=document.getElementById("authMessage");
+ const login=document.getElementById("login");
+ if(!msg||!login)return;
+ const URL="https://xftlygsljcpuzypaxjdq.supabase.co";
+ const KEY="sb_publishable_xuci1XO-c3iAV3IomsCIPA_k-fKOErN";
+ let client=null;
+ try{
+  if(!window.supabase?.createClient)throw new Error("The account library could not load. Check your connection and refresh.");
+  client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  if(msg.textContent.includes("Connecting securely"))msg.textContent="Account service is ready. Sign in or create an account.";
+ }catch(e){msg.textContent="Account service unavailable: "+e.message;return}
+ const run=async(promise,label)=>{
+  let timer;
+  try{
+   const result=await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("The account server did not respond in time. Check your connection and try again.")),15000)})]);
+   if(result.error)throw result.error;
+   return result.data;
+  }catch(e){msg.textContent=label+": "+(e.message||"Please try again.");return null}
+  finally{clearTimeout(timer)}
+ };
+ if(!login.dataset.authBound){
+  login.dataset.authBound="fallback";
+  login.addEventListener("submit",async e=>{
+   e.preventDefault();const button=login.querySelector('button[type="submit"]');if(button)button.disabled=true;
+   msg.textContent="Signing in securely…";
+   const data=await run(client.auth.signInWithPassword({email:document.getElementById("loginEmail").value.trim(),password:document.getElementById("loginPassword").value}),"Login could not be completed");
+   if(button)button.disabled=false;
+   if(!data)return;
+   document.getElementById("authPanel")?.classList.add("hidden");
+   document.getElementById("accountSignedIn")?.classList.remove("hidden");
+   document.getElementById("customerDashboard")?.classList.remove("hidden");
+   msg.textContent="Signed in successfully. Loading your NOVATRIX dashboard…";
+   setTimeout(()=>document.getElementById("customerDashboard")?.scrollIntoView({behavior:"smooth",block:"start"}),250);
+  });
+ }
+ const reg=document.getElementById("register");
+ if(reg&&!reg.dataset.authBound){reg.dataset.authBound="fallback";reg.addEventListener("submit",async e=>{
+  e.preventDefault();const pass=document.getElementById("registerPassword").value;
+  if(pass!==document.getElementById("registerPasswordConfirm").value){msg.textContent="The passwords do not match.";return}
+  msg.textContent="Creating your account…";
+  const data=await run(client.auth.signUp({email:document.getElementById("registerEmail").value.trim(),password:pass,options:{data:{full_name:document.getElementById("registerName").value.trim()},emailRedirectTo:location.origin}}),"Registration failed");
+  if(data)msg.textContent=data.session?"Account created. Opening your dashboard…":"Registration received. Check your email to confirm your account.";
+ })}
+ const reset=document.getElementById("reset");
+ if(reset&&!reset.dataset.authBound){reset.dataset.authBound="fallback";reset.addEventListener("submit",async e=>{
+  e.preventDefault();msg.textContent="Sending password recovery email…";
+  const data=await run(client.auth.resetPasswordForEmail(document.getElementById("resetEmail").value.trim(),{redirectTo:location.origin}),"Password recovery failed");
+  if(data)msg.textContent="If this account exists, a recovery link has been sent. Check your inbox.";
+ })}
+})();
 </script>
 </body></html>
