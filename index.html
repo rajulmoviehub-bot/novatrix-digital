@@ -276,7 +276,10 @@ header.wrap{width:100%;max-width:none;margin:0;padding-left:4%;padding-right:4%}
 <div class="card" id="minipayStatusPanel" style="margin-top:14px;border:1px solid rgba(243,107,22,.25);background:#fffaf6" role="status" aria-live="polite">
  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong>MiniPay wallet compatibility</strong><span id="minipayStatusPill" class="badge">Checking wallet…</span></div>
  <p id="minipayStatusText" class="muted" style="margin:8px 0">MiniPay support is being prepared. No wallet connection, signature or payment is requested.</p>
- <p class="muted" style="margin:0;font-size:12px">Planned networks: Celo mainnet (42220). Supported tokens: USDm, USDC and USD₮. Payments remain disabled until secure transaction verification and approval are complete.</p>
+ <p class="muted" style="margin:0;font-size:12px">Celo mainnet (42220). Supported stablecoins: USDm, USDC and USD₮. A payment quote is available only after NOVATRIX approves the order and configures the receiving wallet and exchange rate.</p>
+ <label for="minipayTokenChoice" style="display:block;margin-top:12px">Stablecoin</label>
+ <select id="minipayTokenChoice" class="field"><option value="USDC">USDC</option><option value="USDm">USDm</option><option value="USDT">USD₮</option></select>
+ <button type="button" class="btn" id="minipayPayButton" style="margin-top:10px" disabled>Pay with MiniPay</button>
 </div></div></form></div></section><section class="section" id="account">
  <div class="eyebrow">Customer portal</div>
  <h2>Your NOVATRIX account</h2>
@@ -405,7 +408,7 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
  let created;
  try{created=await createResponse.json()}catch(_){created={error:"Order service returned an invalid response."}}
  if(!createResponse.ok||!created.id){note.textContent="Could not save your order: "+(created.error||"Please try again.");return}
- note.textContent="Order "+created.order_number+" received and awaiting NOVATRIX review. We will confirm the migration requirements (if applicable), exact hosting plan, billing period and final amount with you first. No M-Pesa prompt, transfer request or other payment request has been sent.";
+ window.novatrixLastOrderId=created.id;note.textContent="Order "+created.order_number+" received and awaiting NOVATRIX review. We will confirm the migration requirements (if applicable), exact hosting plan, billing period and final amount with you first. No payment request has been sent.";const mp=document.getElementById("minipayStatusText");if(mp)mp.textContent="Order "+created.order_number+" is saved. MiniPay payment becomes available only after NOVATRIX approves the final amount.";
  cartItems.splice(0,cartItems.length);renderCart();loadMyOrders();
 });
 
@@ -621,122 +624,68 @@ function updatePaymentMethodDisplay(){
 paymentMethodSelect?.addEventListener("change",updatePaymentMethodDisplay);
 updatePaymentMethodDisplay();
 
-// MiniPay host detection only. Never request accounts, sign messages, or send transactions here.
-(function initMiniPayCompatibility(){
- const pill=document.getElementById("minipayStatusPill");
- const message=document.getElementById("minipayStatusText");
- if(!pill||!message)return;
+// MiniPay detection and explicit customer-initiated transfer. No message-signing or silent payment.
+(function initMiniPayCheckout(){
+ const pill=document.getElementById("minipayStatusPill"),message=document.getElementById("minipayStatusText"),button=document.getElementById("minipayPayButton");
+ if(!pill||!message||!button)return;
  const provider=window.ethereum;
- if(!provider || provider.isMiniPay!==true){
+ if(!provider||provider.isMiniPay!==true){
   pill.textContent="Open inside MiniPay";
-  message.textContent="MiniPay was not detected in this browser. Open NOVATRIX from the MiniPay app to check wallet compatibility. This does not start a payment.";
+  message.textContent="Open NOVATRIX inside the MiniPay app to use the wallet. Orders can still be submitted for review here.";
   return;
  }
  pill.textContent="MiniPay detected";
- message.textContent="MiniPay wallet detected. Checking the Celo network… No wallet prompt or payment will be triggered.";
+ message.textContent="Checking Celo network… no transaction has been requested.";
  Promise.resolve().then(async()=>{
   try{
-   const chainId=await provider.request({method:"eth_chainId"});
-   const numericChainId=Number.parseInt(String(chainId),16);
-   if(numericChainId===42220){
-    pill.textContent="MiniPay · Celo mainnet";
-    message.textContent="MiniPay is detected on Celo mainnet. USDm, USDC and USD₮ are the planned payment assets. Checkout remains review-only; no transfer is enabled.";
-   }else if(numericChainId===11142220){
-    pill.textContent="MiniPay · Testnet";
-    message.textContent="MiniPay is detected on a Celo test network. This page only checks wallet compatibility; no test or real transfer is initiated.";
-   }else{
-    pill.textContent="MiniPay · Switch network";
-    message.textContent="MiniPay is detected, but the active network is not Celo mainnet. No network switch or payment request was made.";
+   const chain=await provider.request({method:"eth_chainId"});
+   if(Number.parseInt(String(chain),16)!==42220){
+    pill.textContent="Celo mainnet required";
+    message.textContent="MiniPay is detected, but this checkout requires Celo mainnet. No automatic network switch was requested.";
+    return;
    }
-  }catch(error){
-   pill.textContent="MiniPay detected";
-   message.textContent="MiniPay was detected, but its network could not be checked. No wallet prompt or payment was triggered.";
+   pill.textContent="MiniPay · Celo mainnet";
+   message.textContent="Wallet detected. Submit an order and wait for NOVATRIX to approve its final amount before paying.";
+   button.disabled=false;
+  }catch(_){
+   pill.textContent="Wallet check unavailable";
+   message.textContent="MiniPay was detected, but its network could not be checked.";
   }
  });
+ button.addEventListener("click",async()=>{
+  if(button.disabled)return;
+  const orderId=window.novatrixLastOrderId;
+  if(!orderId){message.textContent="Submit an order first. It must then be approved by NOVATRIX.";return;}
+  button.disabled=true;
+  try{
+   const session=(await supabaseClient.auth.getSession()).data.session;
+   if(!session){message.textContent="Sign in to your NOVATRIX account before paying.";return;}
+   const token=document.getElementById("minipayTokenChoice").value;
+   message.textContent="Requesting the approved order quote…";
+   const quoteResponse=await fetch("/api/minipay/quote",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:orderId,token})});
+   const quote=await quoteResponse.json();
+   if(!quoteResponse.ok){message.textContent=quote.error||"MiniPay quote unavailable.";return;}
+   if(Number.parseInt(await provider.request({method:"eth_chainId"}),16)!==42220){message.textContent="Please reopen checkout on Celo mainnet.";return;}
+   const accounts=await provider.request({method:"eth_accounts"});
+   if(!Array.isArray(accounts)||!accounts[0]){message.textContent="MiniPay has not exposed an active wallet account. Reopen the app and try again.";return;}
+   const receiverWord=quote.receiver.slice(2).toLowerCase().padStart(64,"0");
+   const amountWord=BigInt(quote.amount_base_units).toString(16).padStart(64,"0");
+   const data="0xa9059cbb"+receiverWord+amountWord;
+   message.textContent="Confirm the "+quote.amount+" "+quote.token+" transfer in MiniPay. Check the recipient and amount before approving.";
+   const txHash=await provider.request({method:"eth_sendTransaction",params:[{from:accounts[0],to:quote.token_address,data}]});
+   message.textContent="Transaction submitted. Waiting for Celo verification…";
+   const verifyResponse=await fetch("/api/minipay/verify",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:orderId,tx_hash:txHash})});
+   const verified=await verifyResponse.json();
+   if(verifyResponse.status===202){message.textContent=verified.message||"Transaction is awaiting confirmations. Refresh your order shortly.";return;}
+   if(!verifyResponse.ok){message.textContent=verified.error||"Transaction could not be verified. Your order is not confirmed as paid.";return;}
+   message.textContent="Payment verified for order "+verified.order_number+". Your order status is now paid.";
+   pill.textContent="Payment verified";
+   if(typeof loadMyOrders==="function")loadMyOrders();
+  }catch(error){
+   message.textContent=String(error&&error.message||"MiniPay payment was not completed.");
+  }finally{button.disabled=false;}
+ });
 })();
-const adminPanel=document.getElementById("adminPanel"),adminMessage=document.getElementById("adminMessage"),adminOrders=document.getElementById("adminOrders");
-const statusOptions=[["payment_pending","Order placed / payment pending"],["paid","Payment confirmed"],["in_progress","Work in progress"],["quality_check","Quality checking"],["ready_for_delivery","Ready for delivery"],["completed","Completed"],["waiting_for_customer","Waiting for customer"],["cancelled","Cancelled"]];
-function orderStatusDot(status){
- const safe=String(status||"payment_pending").toLowerCase().replace(/[^a-z_]/g,"");
- const label=String(status||"payment_pending").replaceAll("_"," ");
- return "<span class='order-status-line'><span class='order-status-dot' data-status='"+safe+"' aria-hidden='true'></span>"+escapeNotificationText(label)+"</span>";
-}
-function renderAdminOverview(orders){
- const root=document.getElementById("adminStats");if(!root)return;
- const total=orders.length;
- const pending=orders.filter(o=>!["paid","in_progress","quality_check","ready_for_delivery","completed","cancelled"].includes(o.status)).length;
- const active=orders.filter(o=>["in_progress","quality_check","ready_for_delivery","waiting_for_customer"].includes(o.status)).length;
- const completed=orders.filter(o=>o.status==="completed").length;
- const verified=orders.filter(o=>o.status==="paid"||o.mpesa_status==="paid").reduce((sum,o)=>sum+Number(o.total_kes||0),0);
- const kes=n=>"KSh "+Number(n||0).toLocaleString("en-KE");
- const stats=[["Total orders",total],["Awaiting payment",pending],["Active projects",active],["Completed",completed],["Verified revenue",kes(verified)]];
- root.innerHTML=stats.map(([label,value])=>"<div class='admin-stat'><small>"+escapeNotificationText(label)+"</small><b>"+escapeNotificationText(value)+"</b></div>").join("");
-}
-async function loadAdminOrders(){
- if(!supabaseClient||!adminPanel)return;
- const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
- if(!user||user.app_metadata?.role!=="admin"){adminPanel.classList.add("hidden");return}
- adminPanel.classList.remove("hidden");adminMessage.textContent="Loading orders…";
- let {data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false}).limit(100);
- if(error&&(/column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,customer_name,customer_email,phone,items,total_kes,status,created_at").order("created_at",{ascending:false}).limit(100));}
- if(error){adminMessage.textContent="Admin order access unavailable: "+error.message+" — apply the latest database migration.";return}
- renderAdminOverview(data||[]);
- loadAdminCustomers();loadAdminActivity();loadAdminTestimonials();
- adminMessage.textContent=data.length+" order(s). Status changes are saved to the customer tracking timeline.";
- if(!data.length){adminOrders.innerHTML="<p class='muted'>No orders yet.</p>";return}
- adminOrders.innerHTML=data.map(o=>"<article class='card' style='margin:12px 0'><b>"+escapeNotificationText(o.order_number)+"</b><p>"+escapeNotificationText(o.customer_name)+" · "+escapeNotificationText(o.customer_email)+" · "+escapeNotificationText(o.phone)+"</p><p>"+escapeNotificationText(o.items)+"</p><p>Total: KSh "+Number(o.total_kes).toLocaleString("en-KE")+"</p><p>Status: "+orderStatusDot(o.status)+"</p><p>Payment: "+escapeNotificationText(o.mpesa_status||"not_started")+(o.mpesa_receipt_number?" · Receipt: "+escapeNotificationText(o.mpesa_receipt_number):o.payment_reference?" · Reference: "+escapeNotificationText(o.payment_reference):"")+"</p><label>Update status <select class='field admin-status' data-order-id='"+escapeNotificationText(o.id)+"'>"+statusOptions.map(([v,label])=>"<option value='"+v+"' "+(o.status===v?"selected":"")+">"+label+"</option>").join("")+"</select></label>"+(o.hosting_plan&&o.hosting_plan!=="Not selected"?"<label>Website launch / hosting activation date <input class='field hosting-launch-date' type='date' data-order-id='"+escapeNotificationText(o.id)+"' value='"+escapeNotificationText(o.hosting_launch_date||"")+"'></label><label>Renewal billing period <select class='field hosting-renewal-period' data-order-id='"+escapeNotificationText(o.id)+"'><option value='monthly' "+(o.hosting_renewal_period!=="yearly"?"selected":"")+">Monthly</option><option value='yearly' "+(o.hosting_renewal_period==="yearly"?"selected":"")+">Yearly</option></select></label><button type='button' class='btn save-hosting-launch' data-order-id='"+escapeNotificationText(o.id)+"'>Save activation date and calculate renewal</button><p class='muted'>"+escapeNotificationText(hostingRenewalSummary(o))+"</p>"+(o.hosting_renewal_due_at?"<label>Verified renewal payment reference <input class='field hosting-payment-reference' data-order-id='"+escapeNotificationText(o.id)+"' placeholder='M-Pesa / bank / cash reference'></label><button type='button' class='btn record-hosting-renewal' data-order-id='"+escapeNotificationText(o.id)+"'>Record hosting renewal payment</button>":"")+"<p class='muted'>Last hosting payment: "+escapeNotificationText(o.hosting_last_payment_reference||"Not recorded")+"</p>":"")+"<small>"+new Date(o.created_at).toLocaleString()+"</small></article>").join("");
- adminOrders.querySelectorAll(".save-hosting-launch").forEach(button=>button.addEventListener("click",async()=>{
-  const id=button.dataset.orderId;
-  const input=adminOrders.querySelector(".hosting-launch-date[data-order-id='"+id+"']");
-  const launch=input?.value;
-  if(!launch){adminMessage.textContent="Choose the actual website launch or hosting activation date first.";return}
-  const startDate=new Date(launch+"T00:00:00Z");
-  if(Number.isNaN(startDate.getTime())){adminMessage.textContent="The activation date is invalid.";return}
-  const period=adminOrders.querySelector(".hosting-renewal-period[data-order-id='"+id+"']")?.value||"monthly";
-  button.disabled=true;
-  const {error}=await supabaseClient.from("orders").update({
-   hosting_launch_date:launch,hosting_renewal_period:period,updated_at:new Date().toISOString()
-  }).eq("id",id);
-  button.disabled=false;
-  if(error){adminMessage.textContent="Could not save activation date: "+error.message;return}
-  const {data:updated,error:readError}=await supabaseClient.from("orders").select("hosting_free_months,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period").eq("id",id).single();
-  if(readError||!updated){adminMessage.textContent="Date saved, but the calculated renewal could not be read. Refresh the admin panel.";return}
-  const rate="KSh "+Number(updated.hosting_renewal_amount_kes||0).toLocaleString("en-KE")+"/"+(updated.hosting_renewal_period==="yearly"?"year":"month");
-  adminMessage.textContent=Number(updated.hosting_free_months)>0
-   ?"Launch saved. Free hosting through "+updated.hosting_free_until+". Renewal due "+updated.hosting_renewal_due_at+" at "+rate+"."
-   :"Hosting activation saved. Renewal due "+updated.hosting_renewal_due_at+" at "+rate+".";
-  loadAdminOrders();loadMyOrders();
- }));
- adminOrders.querySelectorAll(".record-hosting-renewal").forEach(button=>button.addEventListener("click",async()=>{
-  const id=button.dataset.orderId,order=data.find(item=>item.id===id);
-  const input=adminOrders.querySelector(".hosting-payment-reference[data-order-id='"+id+"']");
-  const reference=input?.value.trim();
-  if(!reference){adminMessage.textContent="Enter the verified hosting payment reference first.";return}
-  if(!order?.hosting_renewal_due_at){adminMessage.textContent="Set the hosting launch/activation date before recording renewal.";return}
-  const due=new Date(order.hosting_renewal_due_at+"T00:00:00Z"),now=new Date();
-  const base=due>now?due:now;
-  let next;
-  if(order.hosting_renewal_period==="yearly"){
-   const year=base.getUTCFullYear()+1,month=base.getUTCMonth();
-   next=new Date(Date.UTC(year,month,Math.min(base.getUTCDate(),new Date(Date.UTC(year,month+1,0)).getUTCDate())));
-  }else{
-   const monthIndex=base.getUTCMonth()+1,year=base.getUTCFullYear()+Math.floor(monthIndex/12),month=monthIndex%12;
-   next=new Date(Date.UTC(year,month,Math.min(base.getUTCDate(),new Date(Date.UTC(year,month+1,0)).getUTCDate())));
-  }
-  const nextDue=next.toISOString().slice(0,10),freeUntil=new Date(next.getTime()-86400000).toISOString().slice(0,10);
-  button.disabled=true;
-  const {error}=await supabaseClient.from("orders").update({
-   hosting_renewal_due_at:nextDue,hosting_free_until:freeUntil,hosting_renewal_status:"active",
-   hosting_last_payment_reference:reference,hosting_last_paid_at:now.toISOString(),
-   hosting_last_paid_amount_kes:Number(order.hosting_renewal_amount_kes||0),updated_at:now.toISOString()
-  }).eq("id",id);
-  button.disabled=false;
-  if(error){adminMessage.textContent="Could not record hosting renewal: "+error.message;return}
-  adminMessage.textContent="Hosting renewal recorded. Next renewal due: "+nextDue+". Customer has been notified in the website.";
-  loadAdminOrders();loadMyOrders();
- }));
- adminOrders.querySelectorAll(".admin-status").forEach(sel=>sel.addEventListener("change",async()=>{sel.disabled=true;const {error:updateError}=await supabaseClient.from("orders").update({status:sel.value,updated_at:new Date().toISOString()}).eq("id",sel.dataset.orderId);sel.disabled=false;if(updateError){adminMessage.textContent="Status update failed: "+updateError.message;return}adminMessage.textContent="Order status updated. Customer timeline and notification are recorded by the database.";loadAdminOrders();loadMyOrders()}));
-}
 
 
 
