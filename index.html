@@ -333,6 +333,16 @@ header.wrap{width:100%;max-width:none;margin:0;padding-left:4%;padding-right:4%}
 </main><div class="floating-contact"><div class="chat-panel hidden" id="chatPanel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>NOVATRIX AI Assistant</b><button class="iconbtn" id="chatClose" type="button" aria-label="Close chat">✕</button></div><p class="muted">Ask our AI about websites, logos, domains, hosting, prices or orders.</p><div id="aiChatMessages" class="ai-chat-messages" aria-live="polite"><div class="ai-chat-bubble ai-bot">Hello! 👋 I’m the NOVATRIX AI assistant. How can I help you today?</div></div><textarea class="field" id="chatMessage" rows="2" placeholder="Type your message..."></textarea><button class="btn" id="sendChat" type="button">Send message</button><p class="muted" id="aiChatStatus" style="font-size:11px">AI replies may be imperfect. Confirm final quotes with our team.</p></div><button class="float-btn chat-btn" id="chatToggle" type="button">🤖 Ask AI</button><a class="float-btn whatsapp-btn" href="https://wa.me/zafaracadem?s=t" target="_blank" rel="noopener noreferrer">WhatsApp us</a></div><footer class="wrap footer">© <span id="year"></span> NOVATRIX DIGITAL · Innovating Today. Building Tomorrow. · <a href="https://novatrixwebsites.co.ke" target="_blank" rel="noopener noreferrer">novatrixwebsites.co.ke</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+var supabaseClient=window.supabase?.createClient("https://xftlygsljcpuzypaxjdq.supabase.co","sb_publishable_xuci1XO-c3iAV3IomsCIPA_k-fKOErN")||null;
+window.novatrixSupabaseClient=supabaseClient;
+var authMessage=document.getElementById("authMessage");
+function setAuthGateOpen(open){const gate=document.getElementById("authGate");gate.classList.toggle("hidden",!open);gate.setAttribute("aria-hidden",String(!open));document.body.style.overflow=open?"hidden":"";}
+function setCustomerAuthStatus(state,user,error){const title=document.getElementById("accountStateTitle"),detail=document.getElementById("accountStateDetail"),dot=document.getElementById("accountStateDot");if(title)title.textContent=state==="error"?"Account connection problem":user?"Signed in":"Not signed in";if(detail)detail.textContent=error||user?.email||"Sign in to access your dashboard.";if(dot)dot.className="account-state-dot "+(user?"signed-in":state==="error"?"error":"signed-out");}
+function setAccountSession(user){setAuthGateOpen(!user);setCustomerAuthStatus(user?"signed-in":"signed-out",user);document.getElementById("authPanel")?.classList.toggle("hidden",!!user);document.getElementById("customerDashboard")?.classList.toggle("hidden",!user);document.getElementById("logoutButton")?.classList.toggle("hidden",!user);if(user){for(const fn of ["loadMyOrders","loadNotifications","loadMyConsultationBookings","loadCustomerTransactions","loadProjectMessages"]){if(typeof window[fn]==="function")Promise.resolve(window[fn]()).catch(()=>{});}if(typeof loadMyOrders==="function")Promise.resolve(loadMyOrders()).catch(()=>{});}}
+window.setAccountSession=setAccountSession;
+(function(){const panel=document.getElementById("authPanel"),slot=document.getElementById("authGateContent");slot.appendChild(panel);panel.style.removeProperty("display");panel.removeAttribute("aria-hidden");const login=document.getElementById("login");login.onsubmit=async e=>{e.preventDefault();const button=login.querySelector("button");button.disabled=true;authMessage.textContent="Signing in…";try{if(!supabaseClient)throw Error("Account service did not load. Refresh and try again.");const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById("loginEmail").value.trim(),password:document.getElementById("loginPassword").value});if(error)throw error;if(!data.session)throw Error("No session returned.");document.getElementById("loginPassword").value="";setAccountSession(data.user);authMessage.textContent="Signed in successfully.";}catch(err){authMessage.textContent="Sign in failed: "+err.message;}finally{button.disabled=false;}};if(!supabaseClient){authMessage.textContent="Account service unavailable. Check your connection and refresh.";setCustomerAuthStatus("error");return;}supabaseClient.auth.getSession().then(({data,error})=>{if(error)throw error;setAccountSession(data.session?.user||null);authMessage.textContent=data.session?"Signed in successfully.":"Enter your email and password to sign in.";}).catch(err=>{setCustomerAuthStatus("error",null,err.message);authMessage.textContent="Session check failed: "+err.message;});document.getElementById("logoutButton")?.addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error){authMessage.textContent=error.message;return;}setAccountSession(null);});})();
+</script>
+<script>
 const domainPrices=[
 [".com",12.08,19.98],[".net",12.48,18.58],[".org",8.48,18.98],[".io",29.98,75.98],[".co",19.98,45.48],[".ai",89.98,114.98],[".co.uk",6.98,9.98],[".ca",11.98,14.98],[".dev",10.98,20.98],[".me",10.98,23.98],[".us",5.98,10.98],[".app",10.98,22.98],[".in",9.98,11.98],[".eu",5.98,10.98],[".to",39.98,39.98],[".ph",52.98,56.98],[".inc",498.00,2798.00],[".website",0.98,24.48],[".xyz",2.00,21.48],[".club",4.98,24.98],[".online",0.98,35.68],[".info",3.98,35.98],[".store",0.98,44.48],[".best",2.28,29.98],[".live",2.98,47.48],[".tech",7.68,59.48],[".pw",6.98,22.98],[".pro",3.48,33.98],[".uk",6.98,9.98],[".tv",29.98,40.98],[".cx",19.98,26.98],[".mx",41.98,58.98],[".fm",69.98,118.98],[".cc",4.98,13.98],[".world",2.98,59.48],[".space",0.98,33.28],[".vip",4.98,10.98],[".life",2.98,54.98],[".shop",0.98,48.98],[".host",4.98,50.48],[".fun",3.98,32.98],[".biz",8.48,28.98],[".icu",2.79,26.98],[".design",12.98,68.98],[".art",3.98,32.98]
 ];
@@ -812,31 +822,6 @@ document.getElementById("chatMessage").addEventListener("keydown",event=>{if(eve
 (()=>{const menu=document.getElementById('siteSidebar'),toggle=document.getElementById('siteMenuToggle'),backdrop=document.getElementById('siteMenuBackdrop');if(!menu||!toggle||!backdrop)return;const close=()=>{menu.classList.remove('is-open');backdrop.classList.remove('is-open');menu.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation menu');toggle.textContent='☰';document.body.style.overflow='';};const open=()=>{menu.classList.add('is-open');backdrop.classList.add('is-open');menu.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Close navigation menu');toggle.textContent='✕';document.body.style.overflow='hidden';};toggle.addEventListener('click',()=>menu.classList.contains('is-open')?close():open());backdrop.addEventListener('click',close);menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',close));document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});})();
 </script>
 
-
-<script>
-(function(){
- function showRegistrationAfterWelcome(){
-  var gate=document.getElementById("authGate");
-  var slot=document.getElementById("authGateContent");
-  var panel=document.getElementById("authPanel");
-  if(!gate||!slot||!panel)return;
-  if(panel.parentElement!==slot)slot.appendChild(panel);
-  panel.style.display="none";
-  panel.setAttribute("aria-hidden","true");
-  window.setTimeout(function(){
-   panel.classList.remove("hidden");
-   panel.style.display="block";
-   panel.removeAttribute("aria-hidden");
-   var registerTab=panel.querySelector('[data-tab="register"]');
-   if(registerTab)registerTab.click();
-   var firstField=document.getElementById("registerName");
-   if(firstField)firstField.focus({preventScroll:true});
-  },5000);
- }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",showRegistrationAfterWelcome,{once:true});
- else showRegistrationAfterWelcome();
-})();
-</script>
 
 <script>
 /* Independent safety net for the customer access controls. */
