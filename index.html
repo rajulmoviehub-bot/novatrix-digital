@@ -535,7 +535,6 @@ supabaseClient.auth.getSession().then(({data,error})=>{
    loadMyConsultationBookings();loadCustomerTransactions();loadProjectMessages();
   }
  });
-}
 
 function hostingRenewalSummary(o){
  const amount=Number(o.hosting_renewal_amount_kes||0);
