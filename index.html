@@ -324,7 +324,7 @@ header.wrap{width:100%;max-width:none;margin:0;padding-left:4%;padding-right:4%}
    </div>
   </div>
  </div>
-</section><section class="section" id="consultationBooking"><div class="eyebrow">Talk to NOVATRIX</div><h2>Book a consultation</h2><p class="muted">Choose a preferred date and time. Your request will be saved to your account and confirmed by our team.</p><div class="card auth" style="max-width:720px"><form id="consultationBookingForm"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:0"><input class="field" id="bookingName" placeholder="Your full name" required maxlength="120"><input class="field" id="bookingEmail" type="email" placeholder="Email address" required maxlength="180"><input class="field" id="bookingPhone" type="tel" placeholder="Phone / WhatsApp" required maxlength="32"><select class="field" id="bookingType" required><option value="Website consultation">Website consultation</option><option value="E-commerce consultation">E-commerce consultation</option><option value="Hosting and domain consultation">Hosting and domain consultation</option><option value="Custom application consultation">Custom application consultation</option></select><input class="field" id="bookingDate" type="date" required><select class="field" id="bookingTime" required><option value="">Preferred time (EAT)</option><option>09:00–10:00</option><option>10:00–11:00</option><option>11:00–12:00</option><option>13:00–14:00</option><option>14:00–15:00</option><option>15:00–16:00</option><option>16:00–17:00</option></select></div><textarea class="field" id="bookingBrief" rows="4" placeholder="Briefly describe what you would like to discuss" maxlength="2000"></textarea><button class="btn" type="submit">Request consultation</button><p class="muted" id="bookingMessage" role="status" aria-live="polite">Sign in to submit a consultation request.</p></form></div><div class="card" style="margin-top:16px"><h3>My consultation requests</h3><div id="myConsultationBookings" class="muted">Sign in to view your requests.</div></div></section>
+</section><section class="section" id="consultationBooking"><div class="eyebrow">Talk to NOVATRIX</div><h2>Book a consultation</h2><p class="muted">Choose a preferred date and time. Your request will be saved to your account and confirmed by our team.</p><div class="card auth" style="max-width:720px"><form id="consultationBookingForm"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:0"><input class="field" id="bookingName" placeholder="Your full name" required maxlength="120"><input class="field" id="bookingEmail" type="email" placeholder="Email address" required maxlength="180"><input class="field" id="bookingPhone" type="tel" placeholder="Phone / WhatsApp" required maxlength="32"><select class="field" id="bookingType" required><option value="Website consultation">Website consultation</option><option value="E-commerce consultation">E-commerce consultation</option><option value="Hosting and domain consultation">Hosting and domain consultation</option><option value="Custom application consultation">Custom application consultation</option></select><input class="field" id="bookingDate" type="date" required><select class="field" id="bookingTime" required><option value="">Preferred time (EAT)</option><option>09:00–10:00</option><option>10:00–11:00</option><option>11:00–12:00</option><option>13:00–14:00</option><option>14:00–15:00</option><option>15:00–16:00</option><option>16:00–17:00</option></select></div><textarea class="field" id="bookingBrief" rows="4" placeholder="Briefly describe what you would like to discuss" maxlength="2000"></textarea><button class="btn" type="submit">Request consultation</button><p class="muted" id="bookingMessage" role="status" aria-live="polite">Sign in to submit a consultation request.</p></form></div><div class="card" style="margin-top:16px"><h3>My consultation requests</h3><div id="consultationRequestsInline" class="muted">Sign in to view your requests.</div></div></section>
 <section class="section" id="workspace"><div class="eyebrow">Workspace</div><h2>Order management</h2><p class="muted">Customers can follow order updates. Admin tools appear only for accounts granted the admin role securely in Supabase.</p><div class="card hidden" id="adminPanel"><div class="admin-dashboard-head"><div><div class="eyebrow">Private workspace</div><h3>Admin dashboard</h3><p class="muted" id="adminMessage">Loading your business overview…</p></div><button class="btn ghost" type="button" id="refreshAdminOrders">Refresh dashboard</button></div><div class="admin-stats" id="adminStats"><div class="admin-stat"><small>Total orders</small><b>—</b></div><div class="admin-stat"><small>Awaiting payment</small><b>—</b></div><div class="admin-stat"><small>Active projects</small><b>—</b></div><div class="admin-stat"><small>Completed</small><b>—</b></div><div class="admin-stat"><small>Verified revenue</small><b>—</b></div></div><h4>Orders & payment operations</h4><div id="adminOrders"></div><h4>Consultation reservations</h4><p class="muted">Review requests and confirm an agreed appointment.</p><div id="adminConsultations"></div><h4>Website project messages</h4><div id="adminProjectMessages"></div>
 <h4>Customer management</h4><p class="muted">Registered customer profiles and their order history.</p><div id="adminCustomers"></div>
 <h4>Website content moderation</h4><p class="muted">Approve or hide customer testimonials before they appear publicly.</p><div id="adminTestimonials"></div>
@@ -380,10 +380,34 @@ let currentCurrency="KES",currencyRates={KES:1};const symbols={KES:"KSh",USD:"$"
 function money(kes){return (symbols[currentCurrency]||currentCurrency+" ")+new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(kes*(currencyRates[currentCurrency]||1))}
 function updateOrderTotal(){renderCart()}
 packageChoice.addEventListener("change",updateOrderTotal);hostingChoice.addEventListener("change",updateOrderTotal);addonChoices.forEach(x=>x.addEventListener("change",updateOrderTotal));renderCart();
-async function setCurrency(code){currentCurrency=code;try{if(code!=="KES"){const res=await fetch("https://open.er-api.com/v6/latest/KES");const data=await res.json();if(data.result!=="success"||!data.rates[code])throw Error("Rate unavailable");currencyRates[code]=data.rates[code]}document.getElementById("currencyStatus").textContent="Display currency: "+code+". Exchange rates are indicative; M-Pesa payments remain in KSh."}catch(e){currentCurrency="KES";document.getElementById("currencySelect").value="KES";document.getElementById("currencyStatus").textContent="Currency service unavailable. Showing KSh."}updateOrderTotal();document.querySelectorAll(".price").forEach(el=>{if(!el.dataset.originalPrice)el.dataset.originalPrice=el.innerHTML;el.innerHTML=el.dataset.originalPrice.replace(/KSh\s*([\d,]+)/g,(_,n)=>money(Number(n.replace(/,/g,""))))})}
+async function setCurrency(code){
+ const status=document.getElementById("currencyStatus");
+ currentCurrency=code;
+ try{
+  if(code!=="KES"){
+   const res=await fetch("https://open.er-api.com/v6/latest/KES");
+   if(!res.ok)throw Error("Rate service unavailable");
+   const data=await res.json();
+   if(data.result!=="success"||!data.rates[code])throw Error("Rate unavailable");
+   currencyRates[code]=data.rates[code];
+  }
+  if(status)status.textContent="Display currency: "+code+". Indicative conversion only; payments are currently paused.";
+ }catch(e){
+  currentCurrency="KES";
+  if(status)status.textContent="Currency rates unavailable. Showing KSh (KES).";
+ }
+ updateOrderTotal();
+ document.querySelectorAll(".price").forEach(el=>{
+  if(!el.dataset.originalPrice)el.dataset.originalPrice=el.innerHTML;
+  el.innerHTML=el.dataset.originalPrice.replace(/KSh\s*([\d,]+)/g,(_,n)=>money(Number(n.replace(/,/g,""))));
+ });
+}
 function detectedCurrency(){const locale=Intl.DateTimeFormat().resolvedOptions().locale||"en-KE";const region=(locale.match(/-([A-Z]{2})(?:-|$)/)||[])[1];return ({KE:"KES",US:"USD",GB:"GBP",DE:"EUR",FR:"EUR",ES:"EUR",IT:"EUR",NL:"EUR",IE:"EUR",UG:"UGX",TZ:"TZS"})[region]||"KES"}
-// The live checkout is review-only and no longer renders the legacy currency selectors.
+// The live checkout is review-only; initialize display currency without the removed legacy selector.
 orderCountry?.addEventListener("change",updateOrderTotal);
+const currencyStatus=document.getElementById("currencyStatus");
+if(currencyStatus)currencyStatus.textContent="Display currency: KSh (KES). Payments are currently paused.";
+setCurrency(detectedCurrency());
 updateOrderTotal();
 document.getElementById("orderForm").addEventListener("submit",async e=>{
  e.preventDefault();
@@ -445,17 +469,35 @@ function setCustomerAuthStatus(state,user,error){
 }
 async function loadCustomerProfileName(user){
  const metadata=user?.user_metadata||{};
- let name=metadata.full_name||metadata.name||metadata.customer_name||"";
+ let name=String(metadata.full_name||metadata.name||metadata.customer_name||"").trim();
  if(!name&&supabaseClient){
-  const {data}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).maybeSingle();
-  name=data?.full_name||"";
+  try{
+   const {data,error}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).maybeSingle();
+   if(!error)name=String(data?.full_name||"").trim();
+  }catch(_){}
  }
- if(name){const h=document.getElementById("customerWelcome");if(h)h.textContent="Welcome back, "+name;}
+ if(name){
+  const heading=document.getElementById("customerWelcome");if(heading)heading.textContent="Welcome back, "+name;
+  const bookingName=document.getElementById("bookingName");if(bookingName&&!bookingName.value)bookingName.value=name;
+  const checkoutName=document.getElementById("customerName");if(checkoutName&&!checkoutName.value)checkoutName.value=name;
+ }
+ return name;
 }
-function loadCustomerWorkspace(){
+async function loadCustomerWorkspace(){
  const loading='<p class="notification-empty">Loading your account data…</p>';
- ["ordersList","customerTransactionsList","customerMessages","projectMessages","myConsultationBookings"].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=loading});
- loadMyOrders();loadNotifications();connectNotificationUpdates();loadCustomerTransactions();loadProjectMessages();loadMyConsultationBookings();
+ ["ordersList","customerTransactionsList","customerMessages","projectMessages","myConsultationBookings","consultationRequestsInline"].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=loading});
+ const tasks=[
+  ["ordersList",loadMyOrders],["customerTransactionsList",loadCustomerTransactions],
+  ["projectMessages",loadProjectMessages],["myConsultationBookings",loadMyConsultationBookings],
+  ["notifications",loadNotifications],["realtime",connectNotificationUpdates]
+ ];
+ await Promise.allSettled(tasks.map(async([id,task])=>{
+  try{await task()}catch(error){
+   const targets=id==="notifications"?[document.getElementById("notificationList"),document.getElementById("customerMessages")]:[document.getElementById(id)];
+   targets.filter(Boolean).forEach(el=>{el.textContent="Could not load this section. Use Refresh dashboard to try again.";});
+   console.error("NOVATRIX dashboard section failed:",id,error);
+  }
+ }));
 }
 function setAccountSession(user,forceReload=false){
  const signedIn=!!user,userId=user?.id||null,changed=userId!==activeCustomerSessionId;
@@ -593,8 +635,8 @@ async function loadMyOrders(){
  const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
  if(!user){el.textContent="Please sign in to view orders.";return}
  el.textContent="Loading your orders…";
- let {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false});
- if(error&&(/column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,created_at").order("created_at",{ascending:false}));}
+ let {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").eq("user_id",user.id).order("created_at",{ascending:false});
+ if(error&&(/column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,created_at").eq("user_id",user.id).order("created_at",{ascending:false}));}
  if(error){el.textContent="Could not load orders: "+error.message+" — please ask NOVATRIX to apply the latest database migration.";return}
  if(!data?.length){el.textContent="No orders yet.";return}
  const ids=data.map(o=>o.id);
@@ -624,67 +666,25 @@ function updatePaymentMethodDisplay(){
 paymentMethodSelect?.addEventListener("change",updatePaymentMethodDisplay);
 updatePaymentMethodDisplay();
 
-// MiniPay detection and explicit customer-initiated transfer. No message-signing or silent payment.
+// MiniPay compatibility is displayed, but payment collection remains intentionally paused.
 (function initMiniPayCheckout(){
- const pill=document.getElementById("minipayStatusPill"),message=document.getElementById("minipayStatusText"),button=document.getElementById("minipayPayButton");
+ const pill=document.getElementById("minipayStatusPill");
+ const message=document.getElementById("minipayStatusText");
+ const button=document.getElementById("minipayPayButton");
  if(!pill||!message||!button)return;
+ button.disabled=true;
+ button.textContent="Payments currently paused";
  const provider=window.ethereum;
- if(!provider||provider.isMiniPay!==true){
-  pill.textContent="Open inside MiniPay";
-  message.textContent="Open NOVATRIX inside the MiniPay app to use the wallet. Orders can still be submitted for review here.";
-  return;
+ if(provider&&provider.isMiniPay===true){
+  pill.textContent="MiniPay detected";
+  message.textContent="MiniPay is available in this app, but NOVATRIX has not opened payment collection. Orders remain review-only until the final scope, hosting plan and amount are approved.";
+  Promise.resolve(provider.request({method:"eth_chainId"})).then(chain=>{
+   if(Number.parseInt(String(chain),16)!==42220)message.textContent="MiniPay detected on a different network. Payment collection is paused; no network switch or transaction will be requested.";
+  }).catch(()=>{message.textContent="MiniPay was detected, but the network could not be checked. Payment collection remains paused.";});
+ }else{
+  pill.textContent="MiniPay not detected";
+  message.textContent="This browser has not exposed a MiniPay wallet. You can still submit an order for review; payment collection is currently paused.";
  }
- pill.textContent="MiniPay detected";
- message.textContent="Checking Celo network… no transaction has been requested.";
- Promise.resolve().then(async()=>{
-  try{
-   const chain=await provider.request({method:"eth_chainId"});
-   if(Number.parseInt(String(chain),16)!==42220){
-    pill.textContent="Celo mainnet required";
-    message.textContent="MiniPay is detected, but this checkout requires Celo mainnet. No automatic network switch was requested.";
-    return;
-   }
-   pill.textContent="MiniPay · Celo mainnet";
-   message.textContent="Wallet detected. Submit an order and wait for NOVATRIX to approve its final amount before paying.";
-   button.disabled=false;
-  }catch(_){
-   pill.textContent="Wallet check unavailable";
-   message.textContent="MiniPay was detected, but its network could not be checked.";
-  }
- });
- button.addEventListener("click",async()=>{
-  if(button.disabled)return;
-  const orderId=window.novatrixLastOrderId;
-  if(!orderId){message.textContent="Submit an order first. It must then be approved by NOVATRIX.";return;}
-  button.disabled=true;
-  try{
-   const session=(await supabaseClient.auth.getSession()).data.session;
-   if(!session){message.textContent="Sign in to your NOVATRIX account before paying.";return;}
-   const token=document.getElementById("minipayTokenChoice").value;
-   message.textContent="Requesting the approved order quote…";
-   const quoteResponse=await fetch("/api/minipay/quote",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:orderId,token})});
-   const quote=await quoteResponse.json();
-   if(!quoteResponse.ok){message.textContent=quote.error||"MiniPay quote unavailable.";return;}
-   if(Number.parseInt(await provider.request({method:"eth_chainId"}),16)!==42220){message.textContent="Please reopen checkout on Celo mainnet.";return;}
-   const accounts=await provider.request({method:"eth_accounts"});
-   if(!Array.isArray(accounts)||!accounts[0]){message.textContent="MiniPay has not exposed an active wallet account. Reopen the app and try again.";return;}
-   const receiverWord=quote.receiver.slice(2).toLowerCase().padStart(64,"0");
-   const amountWord=BigInt(quote.amount_base_units).toString(16).padStart(64,"0");
-   const data="0xa9059cbb"+receiverWord+amountWord;
-   message.textContent="Confirm the "+quote.amount+" "+quote.token+" transfer in MiniPay. Check the recipient and amount before approving.";
-   const txHash=await provider.request({method:"eth_sendTransaction",params:[{from:accounts[0],to:quote.token_address,data}]});
-   message.textContent="Transaction submitted. Waiting for Celo verification…";
-   const verifyResponse=await fetch("/api/minipay/verify",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:orderId,tx_hash:txHash})});
-   const verified=await verifyResponse.json();
-   if(verifyResponse.status===202){message.textContent=verified.message||"Transaction is awaiting confirmations. Refresh your order shortly.";return;}
-   if(!verifyResponse.ok){message.textContent=verified.error||"Transaction could not be verified. Your order is not confirmed as paid.";return;}
-   message.textContent="Payment verified for order "+verified.order_number+". Your order status is now paid.";
-   pill.textContent="Payment verified";
-   if(typeof loadMyOrders==="function")loadMyOrders();
-  }catch(error){
-   message.textContent=String(error&&error.message||"MiniPay payment was not completed.");
-  }finally{button.disabled=false;}
- });
 })();
 
 
@@ -724,7 +724,7 @@ async function loadCustomerTransactions(){
  if(!supabaseClient||!customerTransactionsList)return;
  const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
  if(!user){customerTransactionsList.innerHTML='<p class="notification-empty">Sign in to view transactions.</p>';return}
- const {data:orders,error:orderError}=await supabaseClient.from("orders").select("id,order_number,total_kes,currency,mpesa_status,mpesa_receipt_number,payment_reference,created_at").order("created_at",{ascending:false});
+ const {data:orders,error:orderError}=await supabaseClient.from("orders").select("id,order_number,total_kes,currency,mpesa_status,mpesa_receipt_number,payment_reference,created_at").eq("user_id",user.id).order("created_at",{ascending:false});
  if(orderError){customerTransactionsList.textContent="Could not load order payments: "+orderError.message;return}
  if(!orders?.length){customerTransactionsList.innerHTML='<p class="notification-empty">No transactions yet.</p>';return}
  const ids=orders.map(o=>o.id);
@@ -741,13 +741,17 @@ async function loadProjectMessages(){
  const root=document.getElementById("projectMessages");if(!root||!supabaseClient)return;
  const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
  if(!user){root.innerHTML='<p class="notification-empty">Sign in to access project conversations.</p>';return}
- const {data:projects,error}=await supabaseClient.from("website_orders").select("id,website_name,package_name,status,created_at").order("created_at",{ascending:false}).limit(30);
+ const {data:projects,error}=await supabaseClient.from("website_orders").select("id,website_name,package_name,status,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
  if(error){root.textContent="Project conversations unavailable: "+error.message;return}
  if(!projects?.length){root.innerHTML='<p class="notification-empty">No website project requests yet.</p>';return}
  const {data:messages,error:messageError}=await supabaseClient.from("order_messages").select("id,order_id,user_id,message,message_type,created_at").in("order_id",projects.map(p=>p.id)).order("created_at",{ascending:true});
  if(messageError){root.textContent="Could not load project messages: "+messageError.message;return}
  root.innerHTML=projects.map(p=>{
-  const list=(messages||[]).filter(m=>m.order_id===p.id).map(m=>'<div class="notification-item"><b>'+escapeNotificationText(m.message_type==='admin'?'NOVATRIX team':'You')+'</b><p>'+escapeNotificationText(m.message)+'</p><small>'+new Date(m.created_at).toLocaleString()+'</small></div>').join('')||'<p class="muted">No messages yet.</p>';
+  const list=(messages||[]).filter(m=>m.order_id===p.id).map(m=>{
+   const legacyPaymentPrompt=String(m.message||"").trim().toLowerCase()==="pay now";
+   const body=legacyPaymentPrompt?'<p class="muted">Previous payment prompt — obsolete. Payment collection is currently paused. Please ignore this old message.</p>':'<p>'+escapeNotificationText(m.message)+'</p>';
+   return '<div class="notification-item"><b>'+escapeNotificationText(m.message_type==='admin'?'NOVATRIX team':'You')+'</b>'+body+'<small>'+new Date(m.created_at).toLocaleString()+'</small></div>';
+  }).join('')||'<p class="muted">No messages yet.</p>';
   return '<article class="card" style="margin:10px 0"><b>'+escapeNotificationText(p.website_name||p.package_name||'Website project')+'</b><p class="muted">Status: '+escapeNotificationText(p.status||'received')+'</p>'+list+'<form class="project-message-form" data-project-id="'+escapeNotificationText(p.id)+'"><textarea class="field" name="message" rows="2" maxlength="2000" required placeholder="Write a message to NOVATRIX"></textarea><button class="btn" type="submit">Send message</button></form></article>';
  }).join('');
  root.querySelectorAll(".project-message-form").forEach(form=>form.addEventListener("submit",async e=>{
@@ -785,12 +789,16 @@ const bookingForm=document.getElementById("consultationBookingForm");
 const bookingDateInput=document.getElementById("bookingDate");
 if(bookingDateInput)bookingDateInput.min=new Date().toISOString().slice(0,10);
 async function loadMyConsultationBookings(){
- const root=document.getElementById("myConsultationBookings");if(!root||!supabaseClient)return;
- const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
- if(!user){root.textContent="Sign in to view your consultation requests.";return}
- const {data,error}=await supabaseClient.from("consultation_bookings").select("id,consultation_type,preferred_date,preferred_time,status,scheduled_date,scheduled_time,admin_note,created_at").order("created_at",{ascending:false});
- if(error){root.textContent="Could not load consultation requests: "+error.message;return}
- root.innerHTML=data?.length?data.map(b=>'<article class="notification-item"><b>'+escapeNotificationText(b.consultation_type)+'</b><p>Requested: '+escapeNotificationText(b.preferred_date)+' · '+escapeNotificationText(b.preferred_time)+' EAT</p><p>Status: <b>'+escapeNotificationText(b.status)+'</b>'+(b.scheduled_date?' · Confirmed: '+escapeNotificationText(b.scheduled_date)+' '+escapeNotificationText(b.scheduled_time||''):'')+'</p>'+(b.admin_note?'<p>'+escapeNotificationText(b.admin_note)+'</p>':'')+'</article>').join(''):'<p class="muted">No consultation requests yet.</p>';
+ const roots=[document.getElementById("myConsultationBookings"),document.getElementById("consultationRequestsInline")].filter(Boolean);
+ if(!roots.length||!supabaseClient)return;
+ try{
+  const {data:{session}}=await supabaseClient.auth.getSession();const user=session?.user||null;
+  if(!user){roots.forEach(root=>root.textContent="Sign in to view your consultation requests.");return}
+  const {data,error}=await supabaseClient.from("consultation_bookings").select("id,consultation_type,preferred_date,preferred_time,status,scheduled_date,scheduled_time,admin_note,created_at").eq("user_id",user.id).order("created_at",{ascending:false});
+  if(error)throw error;
+  const html=data?.length?data.map(b=>'<article class="notification-item"><b>'+escapeNotificationText(b.consultation_type)+'</b><p>Requested: '+escapeNotificationText(b.preferred_date)+' · '+escapeNotificationText(b.preferred_time)+' EAT</p><p>Status: <b>'+escapeNotificationText(b.status)+'</b>'+(b.scheduled_date?' · Confirmed: '+escapeNotificationText(b.scheduled_date)+' '+escapeNotificationText(b.scheduled_time||''):'')+'</p>'+(b.admin_note?'<p>'+escapeNotificationText(b.admin_note)+'</p>':'')+'</article>').join(''):'<p class="muted">No consultation requests yet.</p>';
+  roots.forEach(root=>root.innerHTML=html);
+ }catch(error){roots.forEach(root=>root.textContent="Could not load consultation requests: "+(error.message||"Please refresh."));}
 }
 bookingForm?.addEventListener("submit",async e=>{
  e.preventDefault();const msg=document.getElementById("bookingMessage"),button=bookingForm.querySelector("button[type=submit]");
