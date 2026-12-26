@@ -80,10 +80,12 @@ module.exports = async function handler(req, res) {
       return reply(res);
     }
     if (String(callback.ResultCode) !== "0") {
-      await db("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
-        mpesa_status: "failed",
-        mpesa_result_code: String(callback.ResultCode || ""),
-        mpesa_result_desc: String(callback.ResultDesc || "M-Pesa payment was not completed.").slice(0, 500)
+      // A callback alone is not sufficient proof of a failed payment; the
+      // customer may still be completing the prompt or Safaricom may retry.
+      await db("/rest/v1/orders?id=eq." + encodeURIComponent(order.id) + "&mpesa_status=neq.paid", "PATCH", {
+        mpesa_status: "verification_pending",
+        mpesa_result_code: String(callback.ResultCode || "CALLBACK_NOT_SUCCESS"),
+        mpesa_result_desc: String(callback.ResultDesc || "M-Pesa did not report a completed payment. Awaiting final verification.").slice(0, 500)
       });
       return reply(res);
     }
@@ -112,6 +114,26 @@ module.exports = async function handler(req, res) {
       console.error("M-Pesa callback details did not match order:", order.order_number);
       return reply(res);
     }
+
+    // Do not allow a receipt already attached to another order to be reused.
+    const duplicateReceipts = await db(
+      "/rest/v1/orders?mpesa_receipt_number=eq." + encodeURIComponent(callbackReceipt) +
+      "&id=neq." + encodeURIComponent(order.id) + "&select=id&limit=1",
+      "GET"
+    );
+    if (Array.isArray(duplicateReceipts) && duplicateReceipts.length) {
+      await db("/rest/v1/orders?id=eq." + encodeURIComponent(order.id) + "&mpesa_status=neq.paid", "PATCH", {
+        mpesa_status: "verification_pending",
+        mpesa_result_code: "DUPLICATE_RECEIPT",
+        mpesa_result_desc: "This M-Pesa receipt is already linked to another order. Manual review required."
+      });
+      console.error("M-Pesa receipt already used by another order.");
+      return reply(res);
+    }
+
+    // Idempotent acknowledgement: a repeated callback must not re-process a
+    // payment that has already been verified and attached to this order.
+    if (order.mpesa_status === "paid") return reply(res);
 
     const token = await accessToken(cfg.base);
     const stamp = timestamp();
@@ -149,15 +171,24 @@ module.exports = async function handler(req, res) {
     }
 
     console.info("NOVATRIX Daraja payment verified", { orderNumber: order.order_number, receiptPresent: Boolean(callbackReceipt) });
-    await db("/rest/v1/orders?id=eq." + encodeURIComponent(order.id), "PATCH", {
-      status: "paid",
-      payment_reference: callbackReceipt,
-      mpesa_status: "paid",
-      mpesa_receipt_number: callbackReceipt,
-      mpesa_result_code: "0",
-      mpesa_result_desc: "Payment verified with Daraja STK Query.",
-      payment_verified_at: new Date().toISOString()
-    });
+    const updated = await db(
+      "/rest/v1/orders?id=eq." + encodeURIComponent(order.id) +
+      "&mpesa_checkout_request_id=eq." + encodeURIComponent(checkoutId) +
+      "&mpesa_status=in.(initiated,verification_pending)",
+      "PATCH",
+      {
+        status: "paid",
+        payment_reference: callbackReceipt,
+        mpesa_status: "paid",
+        mpesa_receipt_number: callbackReceipt,
+        mpesa_result_code: "0",
+        mpesa_result_desc: "Payment verified with Daraja STK Query.",
+        payment_verified_at: new Date().toISOString()
+      }
+    );
+    if (!Array.isArray(updated) || !updated.length) {
+      console.warn("Verified payment did not update order because its payment state changed concurrently.");
+    }
     return reply(res);
   } catch (error) {
     console.error("NOVATRIX M-Pesa callback verification error:", error);
