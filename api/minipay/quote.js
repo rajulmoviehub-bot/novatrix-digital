@@ -38,10 +38,10 @@ module.exports = async function handler(req, res) {
     const tokenName = String((req.body || {}).token || "");
     const token = TOKENS[tokenName];
     if (!/^[0-9a-f-]{36}$/i.test(orderId) || !token) return send(res, 400, { error: "Choose a valid order and supported stablecoin." });
-    const rows = await db("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,total_kes,status,requires_manual_quote,minipay_status", "GET");
+    const rows = await db("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,total_kes,status,requires_manual_quote,minipay_status,minipay_payment_approved", "GET");
     const order = rows && rows[0];
     if (!order) return send(res, 404, { error: "Order not found." });
-    if (order.status !== "payment_pending" || order.requires_manual_quote || Number(order.total_kes) <= 0) return send(res, 409, { error: "This order must be reviewed and its final amount confirmed before payment." });
+    if (order.status !== "payment_pending" || order.requires_manual_quote || order.minipay_payment_approved !== true || Number(order.total_kes) <= 0) return send(res, 409, { error: "This order has not yet been approved for payment. NOVATRIX must confirm the scope, hosting plan and final amount first." });
     if (order.minipay_status === "paid") return send(res, 409, { error: "This order is already paid." });
     const rateScaled = BigInt(Math.round(Number(rateText) * 1000000));
     const kes = BigInt(Math.round(Number(order.total_kes)));
