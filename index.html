@@ -373,11 +373,9 @@ function updateOrderTotal(){renderCart()}
 packageChoice.addEventListener("change",updateOrderTotal);hostingChoice.addEventListener("change",updateOrderTotal);addonChoices.forEach(x=>x.addEventListener("change",updateOrderTotal));renderCart();
 async function setCurrency(code){currentCurrency=code;try{if(code!=="KES"){const res=await fetch("https://open.er-api.com/v6/latest/KES");const data=await res.json();if(data.result!=="success"||!data.rates[code])throw Error("Rate unavailable");currencyRates[code]=data.rates[code]}document.getElementById("currencyStatus").textContent="Display currency: "+code+". Exchange rates are indicative; M-Pesa payments remain in KSh."}catch(e){currentCurrency="KES";document.getElementById("currencySelect").value="KES";document.getElementById("currencyStatus").textContent="Currency service unavailable. Showing KSh."}updateOrderTotal();document.querySelectorAll(".price").forEach(el=>{if(!el.dataset.originalPrice)el.dataset.originalPrice=el.innerHTML;el.innerHTML=el.dataset.originalPrice.replace(/KSh\s*([\d,]+)/g,(_,n)=>money(Number(n.replace(/,/g,""))))})}
 function detectedCurrency(){const locale=Intl.DateTimeFormat().resolvedOptions().locale||"en-KE";const region=(locale.match(/-([A-Z]{2})(?:-|$)/)||[])[1];return ({KE:"KES",US:"USD",GB:"GBP",DE:"EUR",FR:"EUR",ES:"EUR",IT:"EUR",NL:"EUR",IE:"EUR",UG:"UGX",TZ:"TZS"})[region]||"KES"}
-document.getElementById("currencySelect").addEventListener("change",e=>setCurrency(e.target.value==="auto"?detectedCurrency():e.target.value));
-const countryCurrency={KE:"KES",UG:"UGX",TZ:"TZS",RW:"RWF",US:"USD",GB:"GBP",CA:"CAD",AU:"AUD",ZA:"ZAR",NG:"NGN",GH:"GHS",IN:"INR",AE:"AED",SA:"SAR",DE:"EUR",FR:"EUR",IT:"EUR",ES:"EUR",NL:"EUR",IE:"EUR",CH:"CHF",SE:"SEK",NO:"NOK",DK:"DKK",PL:"PLN",JP:"JPY",CN:"CNY",SG:"SGD",MY:"MYR",BR:"BRL",MX:"MXN",OTHER:"USD"};
-orderCountry.addEventListener("change",e=>{const code=countryCurrency[e.target.value];if(code){document.getElementById("currencySelect").value=code;setCurrency(code)}});
-document.getElementById("countrySelect").addEventListener("change",e=>{const code=countryCurrency[e.target.value];if(code){orderCountry.value=e.target.value;document.getElementById("currencySelect").value=code;setCurrency(code)}});
-setCurrency(detectedCurrency());updateOrderTotal();
+// The live checkout is review-only and no longer renders the legacy currency selectors.
+orderCountry?.addEventListener("change",updateOrderTotal);
+updateOrderTotal();
 document.getElementById("orderForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const note=document.getElementById("paymentNotice"),country=orderCountry.value;
