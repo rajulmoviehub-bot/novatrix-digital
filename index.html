@@ -482,8 +482,8 @@ async function loadCustomerProfileName(user){
  }
  if(name){
   const heading=document.getElementById("customerWelcome");if(heading)heading.textContent="Welcome back, "+name;
-  const bookingName=document.getElementById("bookingName");if(bookingName&&!bookingName.value)bookingName.value=name;
-  const checkoutName=document.getElementById("customerName");if(checkoutName&&!checkoutName.value)checkoutName.value=name;
+  const bookingName=document.getElementById("bookingName");if(bookingName&&(!bookingName.value||bookingName.value.trim().toLowerCase()===String(user?.email||"").trim().toLowerCase()))bookingName.value=name;
+  const checkoutName=document.getElementById("customerName");if(checkoutName&&(!checkoutName.value||checkoutName.value.trim().toLowerCase()===String(user?.email||"").trim().toLowerCase()))checkoutName.value=name;
  }
  return name;
 }
@@ -498,7 +498,8 @@ async function loadCustomerWorkspace(){
  await Promise.allSettled(tasks.map(async([id,task])=>{
   try{await task()}catch(error){
    const targets=id==="notifications"?[document.getElementById("notificationList"),document.getElementById("customerMessages")]:[document.getElementById(id)];
-   targets.filter(Boolean).forEach(el=>{el.textContent="Could not load this section. Use Refresh dashboard to try again.";});
+   const reason=String(error?.message||error||"Unknown error");
+   targets.filter(Boolean).forEach(el=>{el.textContent="Could not load "+(id==="ordersList"?"orders":id==="customerTransactionsList"?"transactions":id==="notifications"?"notifications":id)+": "+reason;});
    console.error("NOVATRIX dashboard section failed:",id,error);
   }
  }));
@@ -632,6 +633,18 @@ function hostingRenewalSummary(o){
  const free=Number(o.hosting_free_months??3)>0;
  const period=free?"Free hosting through: "+(o.hosting_free_until||"pending"):"No free period on this standalone hosting order.";
  return "Activation/launch: "+o.hosting_launch_date+" · "+period+" · Renewal due: "+o.hosting_renewal_due_at+" · "+(dueNow?"RENEWAL DUE: ":"Upcoming renewal: ")+rate+(o.hosting_last_payment_reference?" · Last payment reference: "+o.hosting_last_payment_reference:"")+" · Pay manually; no automatic deduction is enabled.";
+}
+function orderStatusDot(status){
+ const key=String(status||"received").toLowerCase();
+ const styles={
+  payment_pending:["#f59e0b","Payment pending"],paid:["#16a34a","Payment confirmed"],
+  in_progress:["#2563eb","In progress"],quality_check:["#7c3aed","Quality check"],
+  ready_for_delivery:["#0d9488","Ready for delivery"],completed:["#15803d","Completed"],
+  waiting_for_customer:["#d97706","Waiting for customer"],cancelled:["#dc2626","Cancelled"],
+  received:["#64748b","Order received"],approved:["#2563eb","Approved — project review"]
+ };
+ const [color,label]=styles[key]||["#64748b",key.replaceAll("_"," ").replace(/\\b\\w/g,ch=>ch.toUpperCase())];
+ return '<span style="display:inline-flex;align-items:center;gap:7px"><span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+color+'"></span>'+escapeNotificationText(label)+'</span>';
 }
 async function loadMyOrders(){
  const el=document.getElementById("ordersList");
@@ -852,7 +865,7 @@ async function loadNotifications(){
  const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
  if(!user){notificationCount.classList.add("hidden");notificationList.innerHTML='<p class="notification-empty">Sign in to receive order and account updates.</p>';return}
  notificationList.innerHTML='<p class="notification-empty">Loading notifications…</p>';
- const {data,error}=await supabaseClient.from("notifications").select("id,title,body,type,link,read_at,created_at").order("created_at",{ascending:false}).limit(30);
+ const {data,error}=await supabaseClient.from("notifications").select("id,title,body,type,link,read_at,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
  if(error){notificationList.innerHTML='<p class="notification-empty">Notifications are not set up yet. Run the notifications SQL migration in Supabase.</p>';notificationCount.classList.add("hidden");return}
  const unread=(data||[]).filter(n=>!n.read_at).length;
  notificationCount.textContent=unread>99?"99+":String(unread);
