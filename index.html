@@ -490,6 +490,7 @@ try{
  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
  authMessage.textContent="Secure account connection is ready. You can register or sign in.";
 }catch(err){authMessage.textContent="Account connection unavailable: "+err.message}
+window.novatrixSupabaseClient=supabaseClient;
 document.getElementById("login").dataset.authBound="true";
 document.getElementById("login").addEventListener("submit",async e=>{
  e.preventDefault();if(!supabaseClient){authMessage.textContent="Account service is unavailable. Refresh and try again.";return}
@@ -953,6 +954,76 @@ document.getElementById("chatMessage").addEventListener("keydown",event=>{if(eve
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",showRegistrationAfterWelcome,{once:true});
  else showRegistrationAfterWelcome();
+})();
+</script>
+
+<script>
+/* Independent safety net for the customer access controls. */
+(function(){
+ const gate=document.getElementById("authGate");
+ const panel=document.getElementById("authPanel");
+ if(!gate||!panel)return;
+ const ids=["login","register","reset","updatePassword"];
+ function showTab(name){
+  ids.forEach(id=>{const form=document.getElementById(id);if(form)form.classList.toggle("hidden",id!==name)});
+  panel.querySelectorAll("[data-tab]").forEach(tab=>{
+   const active=tab.dataset.tab===name;
+   tab.classList.toggle("active",active);
+   tab.setAttribute("aria-selected",String(active));
+  });
+  const title=document.getElementById("authTitle"),intro=document.getElementById("authIntro");
+  if(title)title.textContent=name==="register"?"Create your NOVATRIX account":name==="reset"?"Reset your password":name==="updatePassword"?"Choose a new password":"Sign in to your NOVATRIX account";
+  if(intro)intro.textContent=name==="register"?"Create an account to manage orders and follow project progress.":name==="reset"?"Enter your account email and we will send a recovery link.":name==="updatePassword"?"Choose and confirm your new password.":"Access your orders, project updates and account notifications.";
+ }
+ document.addEventListener("click",function(e){
+  const tab=e.target.closest&&e.target.closest("#authPanel [data-tab]");
+  if(!tab)return;
+  e.preventDefault();e.stopImmediatePropagation();showTab(tab.dataset.tab);
+ },true);
+ function client(){
+  if(window.novatrixSupabaseClient)return window.novatrixSupabaseClient;
+  if(!window.supabase?.createClient)throw new Error("Account service did not load. Refresh the page and try again.");
+  window.novatrixSupabaseClient=window.supabase.createClient("https://xftlygsljcpuzypaxjdq.supabase.co","sb_publishable_xuci1XO-c3iAV3IomsCIPA_k-fKOErN");
+  return window.novatrixSupabaseClient;
+ }
+ const message=document.getElementById("authMessage");
+ function report(t){if(message)message.textContent=t}
+ const reg=document.getElementById("register");
+ if(reg&&!reg.dataset.authBound){
+  reg.onsubmit=async function(e){
+   e.preventDefault();const button=reg.querySelector('[type="submit"]');if(button)button.disabled=true;
+   try{
+    const name=document.getElementById("registerName").value.trim(),email=document.getElementById("registerEmail").value.trim(),password=document.getElementById("registerPassword").value,confirm=document.getElementById("registerPasswordConfirm").value;
+    if(!name)throw new Error("Enter your full name.");
+    if(password.length<8)throw new Error("Use at least 8 characters for your password.");
+    if(password!==confirm)throw new Error("The passwords do not match.");
+    report("Creating your account…");
+    const {data,error}=await client().auth.signUp({email,password,options:{data:{full_name:name,display_name:name},emailRedirectTo:location.origin+"/"}});
+    if(error)throw error;
+    if(data.session){report("Account created. Welcome to NOVATRIX.");if(typeof window.setAccountSession==="function")window.setAccountSession(data.user)}
+    else report("Registration received. Check your email and spam folder for a confirmation link, then sign in.");
+   }catch(err){report("Registration failed: "+err.message)}
+   finally{if(button)button.disabled=false}
+  };
+ }
+ const reset=document.getElementById("reset");
+ if(reset&&!reset.dataset.authBound){
+  reset.onsubmit=async function(e){
+   e.preventDefault();const button=reset.querySelector('[type="submit"]');if(button)button.disabled=true;
+   try{const email=document.getElementById("resetEmail").value.trim();report("Sending password recovery email…");const {error}=await client().auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/"});if(error)throw error;report("If an account exists for "+email+", a recovery link has been sent. Check your inbox and spam folder.")}
+   catch(err){report("Could not send recovery email: "+err.message)}
+   finally{if(button)button.disabled=false}
+  };
+ }
+ const update=document.getElementById("updatePassword");
+ if(update&&!update.dataset.authBound){
+  update.onsubmit=async function(e){
+   e.preventDefault();const button=update.querySelector('[type="submit"]');if(button)button.disabled=true;
+   try{const p=document.getElementById("newPassword").value,c=document.getElementById("newPasswordConfirm").value;if(p.length<8)throw new Error("Use at least 8 characters.");if(p!==c)throw new Error("The passwords do not match.");const {error}=await client().auth.updateUser({password:p});if(error)throw error;report("Your password has been updated.")}
+   catch(err){report("Could not update password: "+err.message)}
+   finally{if(button)button.disabled=false}
+  };
+ }
 })();
 </script>
 </body></html>
