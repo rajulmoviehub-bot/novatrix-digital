@@ -29,11 +29,11 @@ module.exports = async function handler(req, res) {
     if (!auth.ok || !user.id) return send(res, 401, { error: "Your session has expired." });
     const orderId = String((req.body || {}).order_id || ""), txHash = String((req.body || {}).tx_hash || "");
     if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) return send(res, 400, { error: "Invalid order or transaction reference." });
-    const rows = await db("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,status,requires_manual_quote,minipay_token,minipay_token_address,minipay_amount_base_units,minipay_status,minipay_quote_expires_at", "GET");
+    const rows = await db("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,order_number,status,requires_manual_quote,minipay_token,minipay_token_address,minipay_amount_base_units,minipay_status,minipay_quote_expires_at,minipay_payment_approved", "GET");
     const order = rows && rows[0];
     if (!order) return send(res, 404, { error: "Order not found." });
     if (order.status === "paid" || order.minipay_status === "paid") return send(res, 409, { error: "This order is already paid." });
-    if (order.status !== "payment_pending" || order.requires_manual_quote || order.minipay_status !== "quoted" || !order.minipay_quote_expires_at || Date.now() > Date.parse(order.minipay_quote_expires_at)) return send(res, 409, { error: "The payment quote is missing or expired. Request a fresh quote after order review." });
+    if (order.status !== "payment_pending" || order.requires_manual_quote || order.minipay_payment_approved !== true || order.minipay_status !== "quoted" || !order.minipay_quote_expires_at || Date.now() > Date.parse(order.minipay_quote_expires_at)) return send(res, 409, { error: "The payment quote is missing or expired. Request a fresh quote after order review." });
     const receiver = String(process.env.MINIPAY_RECEIVER_ADDRESS || "");
     if (!/^0x[0-9a-fA-F]{40}$/.test(receiver)) return send(res, 503, { error: "The receiving wallet is not configured." });
     const rpcUrl = process.env.CELO_RPC_URL || "https://forno.celo.org";
