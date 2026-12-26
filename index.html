@@ -792,17 +792,34 @@ supabaseClient?.auth.onAuthStateChange((_event,session)=>{
    loadAdminOrders();
    if(user.app_metadata?.role==="admin"){loadAdminConsultations();loadAdminProjectMessages()}
   }else{
-   authMessage.textContent="Account service is ready. Sign in or create an account.";
+   authMessage.textContent="You are not signed in. Choose Login or Register to access your account.";
    const bookingMessage=document.getElementById("bookingMessage");
    if(bookingMessage)bookingMessage.textContent="Sign in to submit a consultation request.";
    document.getElementById("adminPanel")?.classList.add("hidden");
-   const transactions=document.getElementById("customerTransactionsList");
-   if(transactions)transactions.innerHTML='<p class="notification-empty">Sign in to load transaction records.</p>';
-   const messages=document.getElementById("customerMessages");
-   if(messages)messages.innerHTML='<p class="notification-empty">Sign in to load your messages.</p>';
   }
  },0);
 });
+// Explicitly restore the persisted session on every page load. The auth listener
+// handles later sign-in/sign-out events; this check makes the initial state visible.
+if(supabaseClient){
+ setCustomerAuthStatus("checking");
+ supabaseClient.auth.getSession().then(({data,error})=>{
+  setTimeout(()=>{
+   if(error){
+    setCustomerAuthStatus("error",null,error.message);
+    return;
+   }
+   setAccountSession(data?.session?.user||null);
+  },0);
+ });
+}
+document.getElementById("refreshOrders")?.addEventListener("click",async()=>{
+ setCustomerAuthStatus("checking");
+ const {data,error}=await supabaseClient.auth.getSession();
+ if(error){setCustomerAuthStatus("error",null,error.message);return}
+ setAccountSession(data?.session?.user||null);
+});
+
 const aiChatHistory=[];
 const aiMessages=document.getElementById("aiChatMessages");
 function addAiBubble(text,who){const el=document.createElement("div");el.className="ai-chat-bubble "+(who==="user"?"ai-user":"ai-bot");el.textContent=text;aiMessages.appendChild(el);aiMessages.scrollTop=aiMessages.scrollHeight}
