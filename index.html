@@ -369,7 +369,32 @@ function setAccountSession(user){
  authPanel?.classList.toggle("hidden",signedIn);
  accountSignedIn?.classList.toggle("hidden",!signedIn);
  document.getElementById("customerDashboard")?.classList.toggle("hidden",!signedIn);
- if(signedIn){loadMyOrders();}
+ if(signedIn){
+  const bookingName=document.getElementById("bookingName");
+  const bookingEmail=document.getElementById("bookingEmail");
+  const customerName=user.user_metadata?.full_name||user.user_metadata?.name||user.user_metadata?.customer_name||"";
+  if(bookingName&&!bookingName.value&&customerName)bookingName.value=customerName;
+  if(bookingEmail&&!bookingEmail.value)bookingEmail.value=user.email||"";
+  const bookingMessage=document.getElementById("bookingMessage");
+  if(bookingMessage)bookingMessage.textContent="Signed in. You can request a consultation.";
+  // Load every customer area whenever a session is established, including direct login
+  // and restored sessions, rather than relying only on the auth-state listener.
+  loadMyOrders();
+  loadNotifications();
+  connectNotificationUpdates();
+  loadCustomerTransactions();
+  loadProjectMessages();
+  loadMyConsultationBookings();
+ }else{
+  const reset=(id,message)=>{const el=document.getElementById(id);if(el)el.innerHTML='<p class="notification-empty">'+message+'</p>'};
+  reset("customerTransactionsList","Sign in to load transaction records.");
+  reset("customerMessages","Sign in to load your messages.");
+  reset("projectMessages","Project conversations appear when you have a website project.");
+  const bookings=document.getElementById("myConsultationBookings");
+  if(bookings)bookings.textContent="Sign in to view your consultation requests.";
+  const bookingMessage=document.getElementById("bookingMessage");
+  if(bookingMessage)bookingMessage.textContent="Sign in to submit a consultation request.";
+ }
 }
 function setAuthPanelOpen(open){if(authPanel)authPanel.classList.toggle("hidden",!open)}
 document.getElementById("logoutButton")?.addEventListener("click",async()=>{
