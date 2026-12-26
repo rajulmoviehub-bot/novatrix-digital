@@ -441,12 +441,13 @@ const remitlyPaymentBox=document.getElementById("remitlyPaymentBox");
 const mpesaPhoneBox=document.getElementById("mpesaPhoneBox");
 const mpesaPhoneInput=document.getElementById("mpesaPhone");
 function updatePaymentMethodDisplay(){
- const method=paymentMethodSelect?.value||"";
- remitlyPaymentBox?.classList.toggle("hidden",method!=="remitly");
- mpesaPhoneBox?.classList.toggle("hidden",method!=="mpesa");
- if(mpesaPhoneInput)mpesaPhoneInput.required=method==="mpesa";
+ if(paymentMethodSelect){paymentMethodSelect.required=false;paymentMethodSelect.disabled=true;paymentMethodSelect.style.display="none";const label=document.querySelector('label[for="paymentMethod"]');if(label)label.style.display="none";}
+ document.querySelector(".payment-methods")?.style.setProperty("display","none");
+ remitlyPaymentBox?.classList.add("hidden");
+ mpesaPhoneBox?.classList.add("hidden");
+ if(mpesaPhoneInput){mpesaPhoneInput.required=false;mpesaPhoneInput.disabled=true;}
  const note=document.getElementById("paymentNotice");
- if(note){if(method==="mpesa")note.textContent="M-Pesa is available for Kenyan orders. Enter the Safaricom number below; an STK prompt will be sent after your order is saved. Payment is confirmed only after the Daraja callback verifies it.";else if(method==="remitly")note.textContent="Use the Remitly payment panel below. Your order remains pending until NOVATRIX manually verifies the transfer.";else note.textContent="Choose M-Pesa for Kenyan orders or Remitly for international transfers. No card or Airtel checkout is enabled yet.";}
+ if(note)note.textContent="Order submission is for review only. NOVATRIX will confirm migration requirements, the hosting plan, billing period and final amount before requesting any payment. No M-Pesa prompt, transfer request or other payment request is sent at this stage.";
 }
 paymentMethodSelect?.addEventListener("change",updatePaymentMethodDisplay);
 updatePaymentMethodDisplay();
