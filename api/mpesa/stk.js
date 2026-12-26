@@ -55,6 +55,12 @@ module.exports = async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return response(res, 405, { error: "Method not allowed." });
   }
+  // Payments are intentionally paused until NOVATRIX has confirmed migration
+  // requirements, the hosting plan, billing period and final amount.
+  return response(res, 423, {
+    error: "Payment requests are paused. NOVATRIX must confirm the migration requirements and hosting plan before requesting payment."
+  });
+
   const settings = config();
   if (settings.missing.length) return response(res, 503, {
     error: "M-Pesa setup is incomplete. Configure the Daraja and Supabase server environment variables in Vercel.",
