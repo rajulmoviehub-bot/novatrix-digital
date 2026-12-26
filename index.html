@@ -469,6 +469,7 @@ function setAccountSession(user,forceReload=false){
   reset("ordersList","Sign in to view your orders.");reset("customerTransactionsList","Sign in to view transactions.");reset("customerMessages","Sign in to view account messages.");reset("projectMessages","Sign in to view project conversations.");reset("myConsultationBookings","Sign in to view your consultation requests.");
   const bookingMessage=document.getElementById("bookingMessage");if(bookingMessage)bookingMessage.textContent="Sign in to submit a consultation request.";
   if(notificationChannel){supabaseClient?.removeChannel(notificationChannel);notificationChannel=null}
+  if(orderRealtimeChannel){supabaseClient?.removeChannel(orderRealtimeChannel);orderRealtimeChannel=null}
  }
 }
 function setAuthPanelOpen(open){if(authPanel)authPanel.classList.toggle("hidden",!open)}
@@ -838,6 +839,7 @@ const notificationPanel=document.getElementById("notificationPanel");
 const notificationList=document.getElementById("notificationList");
 const notificationCount=document.getElementById("notificationCount");
 let notificationChannel=null;
+let orderRealtimeChannel=null;
 function showNotificationPanel(show){notificationPanel.classList.toggle("hidden",!show);notificationBell.setAttribute("aria-expanded",String(show));if(show)loadNotifications()}
 notificationBell.addEventListener("click",()=>showNotificationPanel(notificationPanel.classList.contains("hidden")));
 document.getElementById("refreshNotifications").addEventListener("click",loadNotifications);
@@ -876,7 +878,15 @@ async function connectNotificationUpdates(){
  const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
  if(!user)return;
  if(notificationChannel)await supabaseClient.removeChannel(notificationChannel);
+ if(orderRealtimeChannel)await supabaseClient.removeChannel(orderRealtimeChannel);
  notificationChannel=supabaseClient.channel("novatrix-notifications-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"user_id=eq."+user.id},()=>loadNotifications()).subscribe();
+ const isAdmin=user.app_metadata?.role==="admin";
+ const orderChangeConfig={event:"*",schema:"public",table:"orders"};
+ if(!isAdmin)orderChangeConfig.filter="user_id=eq."+user.id;
+ orderRealtimeChannel=supabaseClient.channel("novatrix-orders-"+user.id).on("postgres_changes",orderChangeConfig,()=>{
+  loadMyOrders();
+  if(isAdmin)loadAdminOrders();
+ }).subscribe();
  await loadNotifications();
 }
 
