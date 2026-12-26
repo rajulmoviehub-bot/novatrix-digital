@@ -291,6 +291,7 @@ header.wrap{width:100%;max-width:none;margin:0;padding-left:4%;padding-right:4%}
    <form id="login"><input class="field" id="loginEmail" type="email" placeholder="Email address" autocomplete="email" required><input class="field" id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required><button class="btn" type="submit">Sign in</button></form>
    <form id="register" class="hidden"><input class="field" id="registerName" placeholder="Full name" autocomplete="name" required><input class="field" id="registerEmail" type="email" placeholder="Email address" autocomplete="email" required><input class="field" id="registerPassword" type="password" minlength="8" placeholder="Create password (at least 8 characters)" autocomplete="new-password" required><input class="field" id="registerPasswordConfirm" type="password" minlength="8" placeholder="Confirm your password" autocomplete="new-password" required><small class="muted">Use an email address you can access. If email confirmation is enabled, verify your address before signing in.</small><button class="btn" type="submit">Create my account</button></form>
    <form id="reset" class="hidden"><input class="field" id="resetEmail" type="email" placeholder="Account email address" autocomplete="email" required><button class="btn" type="submit">Send password reset link</button></form>
+   <form id="updatePassword" class="hidden"><p class="muted">Choose a new password for your NOVATRIX account.</p><input class="field" id="newPassword" type="password" minlength="8" placeholder="New password (at least 8 characters)" autocomplete="new-password" required><input class="field" id="newPasswordConfirm" type="password" minlength="8" placeholder="Confirm new password" autocomplete="new-password" required><button class="btn" type="submit">Save new password</button></form>
    <p class="notice" id="authMessage" role="status" aria-live="polite">Connecting securely to NOVATRIX account services…</p>
   </div>
  </div>
@@ -405,7 +406,7 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
 });
 
 
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active))});["login","register","reset"].forEach(id=>document.getElementById(id).classList.toggle("hidden",id!==b.dataset.tab));const title=document.getElementById("authTitle"),intro=document.getElementById("authIntro");if(title)title.textContent=b.dataset.tab==="register"?"Create your NOVATRIX account":b.dataset.tab==="reset"?"Reset your password":"Sign in to your NOVATRIX account";if(intro)intro.textContent=b.dataset.tab==="register"?"Create an account to manage orders, follow project progress and receive updates.":b.dataset.tab==="reset"?"Enter your account email and we will send a recovery link.":"Access your orders, project updates and account notifications.";const message=document.getElementById("authMessage");if(message)message.textContent="";});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active))});["login","register","reset","updatePassword"].forEach(id=>document.getElementById(id).classList.toggle("hidden",id!==b.dataset.tab));const title=document.getElementById("authTitle"),intro=document.getElementById("authIntro");if(title)title.textContent=b.dataset.tab==="register"?"Create your NOVATRIX account":b.dataset.tab==="reset"?"Reset your password":"Sign in to your NOVATRIX account";if(intro)intro.textContent=b.dataset.tab==="register"?"Create an account to manage orders, follow project progress and receive updates.":b.dataset.tab==="reset"?"Enter your account email and we will send a recovery link.":"Access your orders, project updates and account notifications.";const message=document.getElementById("authMessage");if(message)message.textContent="";});
 const authPanel=document.getElementById("authPanel");
 const authGate=document.getElementById("authGate");
 const authGateContent=document.getElementById("authGateContent");
@@ -517,10 +518,31 @@ document.getElementById("reset").dataset.authBound="true";
 document.getElementById("reset").addEventListener("submit",async e=>{
  e.preventDefault();if(!supabaseClient){authMessage.textContent="Account service is unavailable. Refresh and try again.";return}
  const email=document.getElementById("resetEmail").value.trim();
+ const button=e.submitter;if(button)button.disabled=true;
  authMessage.textContent="Sending password recovery email…";
- const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
- if(error){authMessage.textContent="Could not send recovery email: "+error.message;return}
- authMessage.textContent="If an account exists for "+email+", a password recovery link has been sent. Check your inbox.";
+ try{
+  const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+"/"});
+  if(error)throw error;
+  authMessage.textContent="If an account exists for "+email+", a password recovery link has been sent. Check your inbox and spam folder.";
+ }catch(err){authMessage.textContent="Could not send recovery email: "+(err.message||"Please try again.")}
+ finally{if(button)button.disabled=false}
+});
+document.getElementById("updatePassword").addEventListener("submit",async e=>{
+ e.preventDefault();if(!supabaseClient){authMessage.textContent="Account service is unavailable. Refresh and try again.";return}
+ const password=document.getElementById("newPassword").value;
+ const confirm=document.getElementById("newPasswordConfirm").value;
+ if(password.length<8){authMessage.textContent="Choose a password with at least 8 characters.";return}
+ if(password!==confirm){authMessage.textContent="The passwords do not match.";return}
+ const button=e.submitter;if(button)button.disabled=true;
+ authMessage.textContent="Updating your password…";
+ try{
+  const {data,error}=await supabaseClient.auth.updateUser({password});
+  if(error)throw error;
+  document.getElementById("updatePassword").reset();
+  authMessage.textContent="Your password has been updated. You are now signed in.";
+  setAccountSession(data.user);
+ }catch(err){authMessage.textContent="Could not update password: "+(err.message||"Please reopen the recovery email and try again.")}
+ finally{if(button)button.disabled=false}
 });
 
 // Initial session restoration runs outside auth callbacks.
@@ -848,6 +870,18 @@ async function connectNotificationUpdates(){
 supabaseClient?.auth.onAuthStateChange((event,session)=>{
  const user=session?.user||null;
  setTimeout(()=>{
+  if(event==="PASSWORD_RECOVERY"&&user){
+   setAccountSession(user);
+   document.getElementById("authPanel")?.classList.remove("hidden");
+   document.getElementById("authPanel")?.style.removeProperty("display");
+   ["login","register","reset","updatePassword"].forEach(id=>document.getElementById(id)?.classList.toggle("hidden",id!=="updatePassword"));
+   document.querySelectorAll("[data-tab]").forEach(tab=>{tab.classList.remove("active");tab.setAttribute("aria-selected","false")});
+   document.getElementById("authTitle").textContent="Choose a new password";
+   document.getElementById("authIntro").textContent="Your recovery link is verified. Set a new password to finish.";
+   authMessage.textContent="Enter and confirm your new password.";
+   setAuthGateOpen(true);
+   return;
+  }
   setAccountSession(user,event==="SIGNED_IN");
   if(user){
    authMessage.textContent="Signed in as "+user.email+". Your dashboard is ready.";
