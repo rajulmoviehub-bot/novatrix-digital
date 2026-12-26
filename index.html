@@ -886,4 +886,20 @@ document.getElementById("chatMessage").addEventListener("keydown",event=>{if(eve
 </script>
 
 
+<script>
+(function(){
+ function mountCustomerAccess(){
+  var gate=document.getElementById("authGateContent");
+  var panel=document.getElementById("authPanel");
+  if(!gate||!panel)return;
+  if(panel.parentElement!==gate)gate.appendChild(panel);
+  panel.classList.remove("hidden");
+  panel.style.display="block";
+  var login=document.getElementById("login");
+  if(login&&!login.classList.contains("hidden"))login.style.display="grid";
+ }
+ mountCustomerAccess();
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mountCustomerAccess,{once:true});
+})();
+</script>
 </body></html>
