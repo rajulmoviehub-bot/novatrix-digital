@@ -413,28 +413,8 @@ document.getElementById("reset").addEventListener("submit",async e=>{
  authMessage.textContent="If an account exists for "+email+", a password recovery link has been sent. Check your inbox.";
 });
 
-// Restore an existing login on page load and keep account-only features in sync.
-if(supabaseClient){
- supabaseClient.auth.onAuthStateChange((event,session)=>{
-  const user=session?.user||null;
-  setAccountSession(user);
-  if(user){
-   authMessage.textContent="You are signed in as "+user.email+". Your NOVATRIX dashboard is ready.";
-   const name=user.user_metadata?.full_name||"";
-   const bookingName=document.getElementById("bookingName");
-   const bookingEmail=document.getElementById("bookingEmail");
-   if(bookingName&&!bookingName.value&&name)bookingName.value=name;
-   if(bookingEmail&&!bookingEmail.value)bookingEmail.value=user.email||"";
-   const bookingMessage=document.getElementById("bookingMessage");
-   if(bookingMessage)bookingMessage.textContent="Signed in. You can request a consultation.";
-   loadMyConsultationBookings();loadCustomerTransactions();loadProjectMessages();
-  }else{
-   authMessage.textContent="Account service is ready. Sign in or create an account.";
-   const bookingMessage=document.getElementById("bookingMessage");
-   if(bookingMessage)bookingMessage.textContent="Sign in to submit a consultation request.";
-  }
- });
- supabaseClient.auth.getSession().then(({data,error})=>{
+// Initial session restoration runs outside auth callbacks.
+supabaseClient.auth.getSession().then(({data,error})=>{
   if(error){authMessage.textContent="Could not restore your account session: "+error.message;return}
   const user=data.session?.user||null;
   setAccountSession(user);
@@ -753,8 +733,35 @@ async function connectNotificationUpdates(){
  await loadNotifications();
 }
 
-supabaseClient?.auth.onAuthStateChange((_event,session)=>{setAccountSession(session?.user||null);if(document.getElementById("ordersList"))loadMyOrders();connectNotificationUpdates();if(session?.user){loadAdminOrders();loadCustomerTransactions();loadProjectMessages();loadMyConsultationBookings();if(session.user.app_metadata?.role==="admin"){loadAdminConsultations();loadAdminProjectMessages()}}else{document.getElementById("adminPanel")?.classList.add("hidden")}});
-supabaseClient?.auth.getSession().then(({data})=>{const user=data?.session?.user;setAccountSession(user||null);if(user){loadMyOrders();loadCustomerTransactions();loadProjectMessages();loadMyConsultationBookings();if(user.app_metadata?.role==="admin"){loadAdminOrders();loadAdminConsultations();loadAdminProjectMessages()}}});
+// Defer Supabase queries until its auth-state callback has released the internal lock.
+supabaseClient?.auth.onAuthStateChange((_event,session)=>{
+ const user=session?.user||null;
+ setTimeout(()=>{
+  setAccountSession(user);
+  if(user){
+   authMessage.textContent="You are signed in as "+user.email+". Your NOVATRIX dashboard is ready.";
+   const bookingName=document.getElementById("bookingName");
+   const bookingEmail=document.getElementById("bookingEmail");
+   const name=user.user_metadata?.full_name||"";
+   if(bookingName&&!bookingName.value&&name)bookingName.value=name;
+   if(bookingEmail&&!bookingEmail.value)bookingEmail.value=user.email||"";
+   const bookingMessage=document.getElementById("bookingMessage");
+   if(bookingMessage)bookingMessage.textContent="Signed in. You can request a consultation.";
+   loadMyOrders();loadNotifications();connectNotificationUpdates();
+   loadAdminOrders();loadCustomerTransactions();loadProjectMessages();loadMyConsultationBookings();
+   if(user.app_metadata?.role==="admin"){loadAdminConsultations();loadAdminProjectMessages()}
+  }else{
+   authMessage.textContent="Account service is ready. Sign in or create an account.";
+   const bookingMessage=document.getElementById("bookingMessage");
+   if(bookingMessage)bookingMessage.textContent="Sign in to submit a consultation request.";
+   document.getElementById("adminPanel")?.classList.add("hidden");
+   const transactions=document.getElementById("customerTransactionsList");
+   if(transactions)transactions.innerHTML='<p class="notification-empty">Sign in to load transaction records.</p>';
+   const messages=document.getElementById("customerMessages");
+   if(messages)messages.innerHTML='<p class="notification-empty">Sign in to load your messages.</p>';
+  }
+ },0);
+});
 const aiChatHistory=[];
 const aiMessages=document.getElementById("aiChatMessages");
 function addAiBubble(text,who){const el=document.createElement("div");el.className="ai-chat-bubble "+(who==="user"?"ai-user":"ai-bot");el.textContent=text;aiMessages.appendChild(el);aiMessages.scrollTop=aiMessages.scrollHeight}
