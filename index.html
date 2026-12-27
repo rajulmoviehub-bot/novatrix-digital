@@ -455,6 +455,11 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
  window.novatrixLastOrderId=created.id;cartItems.splice(0,cartItems.length);renderCart();
 if(created.requires_manual_quote){note.textContent="Order "+created.order_number+" submitted. Pending quote; no payment requested. Open My Orders for updates.";await loadMyOrders();return;}
 note.textContent="Order "+created.order_number+" confirmed. Total: KSh "+Number(created.total_kes).toLocaleString("en-KE")+".";
+if(country==="Kenya" && /^\+?254[17]\d{8}$/.test(contactPhone.replace(/[\s()-]/g,"")) || country==="Kenya" && /^0[17]\d{8}$/.test(contactPhone.replace(/[\s()-]/g,""))){
+ const stk=await fetch("/api/payments/stk",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:created.id,phone:contactPhone})});
+ const result=await stk.json().catch(()=>({}));
+ note.textContent=stk.ok?"Order "+created.order_number+": STK sent. Check your phone and enter M-Pesa PIN. Payment remains pending until verified.":"Order "+created.order_number+" saved. STK not confirmed: "+(result.error||"Contact support before retrying.")+".";
+}
 await loadMyOrders();return;
 
 
