@@ -496,7 +496,7 @@ async function loadMyOrders(){
  const {data:{session}}=await supabaseClient.auth.getSession(); const user=session?.user||null;
  if(!user){el.textContent="Please sign in to view orders.";return}
  el.textContent="Loading your orders…";
- let {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").eq("user_id",user.id).order("created_at",{ascending:false});
+ let {data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,phone,hosting_plan,hosting_launch_date,hosting_free_until,hosting_renewal_due_at,hosting_renewal_amount_kes,hosting_renewal_period,hosting_renewal_status,hosting_free_months,hosting_last_payment_reference,hosting_last_paid_at,hosting_last_paid_amount_kes,mpesa_status,mpesa_receipt_number,payment_reference,created_at").eq("user_id",user.id).order("created_at",{ascending:false});
  if(error&&(/column .* does not exist|42703/i.test(error.message||""))){({data,error}=await supabaseClient.from("orders").select("id,order_number,items,total_kes,status,created_at").eq("user_id",user.id).order("created_at",{ascending:false}));}
  if(error){el.textContent="Could not load orders: "+error.message+" — please ask NOVATRIX to apply the latest database migration.";return}
  if(!data?.length){el.textContent="No orders yet.";return}
@@ -506,8 +506,21 @@ async function loadMyOrders(){
  (events||[]).forEach(ev=>(historyByOrder[ev.order_id]??=[]).push(ev));
  el.innerHTML=data.map(o=>{
   const eventsHtml=(historyByOrder[o.id]||[]).map(ev=>"<li><b>"+escapeNotificationText(ev.status.replaceAll("_"," "))+"</b> — "+escapeNotificationText(ev.note)+"<br><small>"+new Date(ev.changed_at).toLocaleString()+"</small></li>").join("");
-  return "<article class='card' style='margin:10px 0'><b>"+escapeNotificationText(o.order_number)+"</b><p>"+escapeNotificationText(o.items)+"</p><p>Total: KSh "+Number(o.total_kes).toLocaleString("en-KE")+"</p><p>Status: "+orderStatusDot(o.status)+"</p><p>Payment: "+escapeNotificationText(o.mpesa_status||"not_started")+(o.mpesa_receipt_number?" · Receipt: "+escapeNotificationText(o.mpesa_receipt_number):o.payment_reference?" · Reference: "+escapeNotificationText(o.payment_reference):"")+"</p>"+(o.hosting_plan&&o.hosting_plan!=="Not selected"?"<p>Hosting: "+escapeNotificationText(o.hosting_plan)+"</p>"+("<p>"+escapeNotificationText(hostingRenewalSummary(o))+"</p>"):"")+"<details><summary>View tracking history</summary><ol>"+(eventsHtml||"<li>Tracking history will appear after the workflow SQL migration is run.</li>")+"</ol></details><small>"+new Date(o.created_at).toLocaleString()+"</small></article>"
+  const canPay=o.status==="payment_pending"&&!o.payment_reference&&["not_started","failed"].includes(o.mpesa_status||"not_started")&&!!o.phone;
+  return "<article class='card' style='margin:10px 0'><b>"+escapeNotificationText(o.order_number)+"</b><p>"+escapeNotificationText(o.items)+"</p><p>Total: KSh "+Number(o.total_kes).toLocaleString("en-KE")+"</p><p>Status: "+orderStatusDot(o.status)+"</p><p>Payment: "+escapeNotificationText(o.mpesa_status||"not_started")+(o.mpesa_receipt_number?" · Receipt: "+escapeNotificationText(o.mpesa_receipt_number):o.payment_reference?" · Reference: "+escapeNotificationText(o.payment_reference):"")+"</p>"+(canPay?"<button type='button' class='btn retry-stk' data-order-id='"+escapeNotificationText(o.id)+"' data-phone='"+escapeNotificationText(o.phone)+"'>Pay now</button>":"")+(o.hosting_plan&&o.hosting_plan!=="Not selected"?"<p>Hosting: "+escapeNotificationText(o.hosting_plan)+"</p>"+("<p>"+escapeNotificationText(hostingRenewalSummary(o))+"</p>"):"")+"<details><summary>View tracking history</summary><ol>"+(eventsHtml||"<li>Tracking history will appear after the workflow SQL migration is run.</li>")+"</ol></details><small>"+new Date(o.created_at).toLocaleString()+"</small></article>"
  }).join("");
+ el.querySelectorAll(".retry-stk").forEach(button=>button.addEventListener("click",async()=>{
+  const {data:{session:activeSession}}=await supabaseClient.auth.getSession();
+  if(!activeSession){el.insertAdjacentHTML("afterbegin","<p class='notice'>Sign in again before paying.</p>");return;}
+  button.disabled=true;button.textContent="Requesting M-Pesa STK…";
+  try{
+   const response=await fetch("/api/payments/stk",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+activeSession.access_token},body:JSON.stringify({order_id:button.dataset.orderId,phone:button.dataset.phone})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"STK request could not be confirmed.");
+   el.insertAdjacentHTML("afterbegin","<p class='notice'>"+escapeNotificationText(result.message||"M-Pesa STK requested. Check your phone.")+"</p>");
+  }catch(err){el.insertAdjacentHTML("afterbegin","<p class='notice'>"+escapeNotificationText(err.message)+"</p>");}
+  await loadMyOrders();
+ }));
  if(eventError)el.insertAdjacentHTML("afterbegin","<p class='notice'>Status history is not available yet. Run the complete order workflow migration.</p>");
 }
 
