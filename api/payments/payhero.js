@@ -14,11 +14,12 @@ const status=async(ref)=>{const r=await fetch("https://backend.payhero.co.ke/api
 try{
 if(req.query.secret){
 if(!equal(req.query.secret,e.PAYHERO_CALLBACK_SECRET))return send(res,403,{error:"Forbidden"});
-const c=req.body?.response,ref=c?.Transaction_Reference;if(!ref)return send(res,503,{error:"Reference unavailable; poll transaction status"});
-const [o]=await db("orders?mpesa_merchant_request_id=eq."+encodeURIComponent(ref)+"&select=id,total_kes,mpesa_status,mpesa_merchant_request_id");
-if(!o)return send(res,503,{error:"Reference not yet tracked"});
+const c=req.body?.response,ref=c?.Transaction_Reference,external=c?.User_Reference;if(!ref||!/^[0-9a-f-]{36}$/i.test(external||""))return send(res,503,{error:"Reference unavailable; poll transaction status"});
+const [o]=await db("orders?id=eq."+encodeURIComponent(external)+"&select=id,total_kes,mpesa_status,mpesa_merchant_request_id,mpesa_checkout_request_id");
+if(!o||(o.mpesa_merchant_request_id&&o.mpesa_merchant_request_id!==ref))return send(res,503,{error:"Reference not yet tracked"});
 const v=await status(ref),d=v.data;
 if(!v.ok||d.reference!==ref||d.external_reference!==o.id||Number(d.amount)!==Number(o.total_kes))return send(res,503,{error:"Verification pending"});
+if(!o.mpesa_merchant_request_id){const tracked=await db("orders?id=eq."+o.id+"&mpesa_merchant_request_id=is.null&mpesa_checkout_request_id=like.payhero-attempt:*&mpesa_status=in.(initiated,verification_pending)",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({mpesa_merchant_request_id:ref,mpesa_status:"verification_pending"})});if(tracked.length!==1)return send(res,503,{error:"Reference tracking pending"});}
 if(d.status==="SUCCESS"&&d.success===true&&c.MPESA_Reference&&d.provider_reference===c.MPESA_Reference&&Number(c.Amount)===Number(o.total_kes)&&Number(c.channel_id)===Number(e.PAYHERO_CHANNEL_ID)){
 await db("orders?id=eq."+o.id+"&mpesa_merchant_request_id=eq."+encodeURIComponent(ref)+"&mpesa_status=in.(initiated,verification_pending)",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"paid",mpesa_status:"paid",mpesa_receipt_number:d.provider_reference,mpesa_result_desc:"PayHero verified",payment_verified_at:new Date().toISOString()})});
 }else if(d.status==="FAILED"&&req.body?.status===false){
