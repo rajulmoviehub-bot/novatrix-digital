@@ -458,8 +458,8 @@ note.textContent="Order "+created.order_number+" confirmed. Total: KSh "+Number(
 await loadMyOrders();return;
 checkoutStatus.textContent="Requesting M-Pesa STK Push…";
 checkoutStatus.textContent="Order submitted. Online payments are disabled.";
-const payResult=await payResponse.json();if(!payResponse.ok){checkoutStatus.textContent="Order saved. "+(payResult.error||"Payment could not start.")+" Open My Orders to retry if eligible.";await loadMyOrders();return;}
-checkoutStatus.textContent="PENDING PAYMENT — check your phone and enter your M-Pesa PIN. Status updates automatically after verification.";await loadMyOrders();watchPayment(created.id);
+
+
 }catch(err){note.textContent="Unable to complete this step: "+(err.message||"Please try again.");checkoutStatus.textContent="If an order was saved, check My Orders before retrying.";}finally{submitButton.disabled=false;toggleCheckoutMethod();}
  });
 
