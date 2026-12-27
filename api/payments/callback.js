@@ -17,9 +17,9 @@ if(String(t.reference)!==String(providerRef)||String(t.external_reference)!==ext
 if(t.status==="QUEUED")return out(200,{received:true,status:"pending"});
 if(t.status==="SUCCESS"&&t.success===true){
 const receipt=String(t.provider_reference||t.third_party_reference||"");if(!receipt)return out(503,{error:"Receipt not available"});
-const u=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(o.id)+"&payment_reference=eq."+encodeURIComponent(external)+"&status=eq.payment_pending",{method:"PATCH",headers:{...h,Prefer:"return=representation"},body:JSON.stringify({status:"paid",mpesa_status:"success",mpesa_receipt_number:receipt,payment_verified_at:new Date().toISOString()})});if(!u.ok)return out(503,{error:"Update unavailable"});return out(200,{received:true,status:"paid"});
+const u=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(o.id)+"&payment_reference=eq."+encodeURIComponent(external)+"&status=eq.payment_pending",{method:"PATCH",headers:{...h,Prefer:"return=representation"},body:JSON.stringify({status:"paid",mpesa_status:"paid",mpesa_receipt_number:receipt,payment_verified_at:new Date().toISOString()})});if(!u.ok)return out(503,{error:"Update unavailable"});return out(200,{received:true,status:"paid"});
 }
-if(t.status==="FAILED"){const u=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(o.id)+"&status=eq.payment_pending",{method:"PATCH",headers:h,body:JSON.stringify({mpesa_status:"failed"})});if(!u.ok)return out(503,{error:"Update unavailable"});return out(200,{received:true,status:"failed"});}
+if(t.status==="FAILED"){const u=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(o.id)+"&status=eq.payment_pending&payment_reference=eq."+encodeURIComponent(external),{method:"PATCH",headers:h,body:JSON.stringify({mpesa_status:"failed"})});if(!u.ok)return out(503,{error:"Update unavailable"});return out(200,{received:true,status:"failed"});}
 return out(503,{error:"Unknown status"});
 }catch(e){console.error("Callback verification failed",e.message);return out(503,{error:"Verification unavailable"});}
 };
