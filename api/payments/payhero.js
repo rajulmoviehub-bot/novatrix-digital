@@ -13,24 +13,25 @@ const status=async(ref)=>{const r=await fetch("https://backend.payhero.co.ke/api
 try{
 if(req.query.secret){
 if(!equal(req.query.secret,e.PAYHERO_CALLBACK_SECRET))return send(res,403,{error:"Forbidden"});
-const c=req.body?.response,ref=c?.Transaction_Reference;if(!ref)return send(res,400,{error:"Missing reference"});
+const c=req.body?.response,ref=c?.Transaction_Reference;if(!ref)return send(res,503,{error:"Reference unavailable; poll transaction status"});
 const [o]=await db("orders?mpesa_merchant_request_id=eq."+encodeURIComponent(ref)+"&select=id,total_kes,mpesa_status,mpesa_merchant_request_id");
 if(!o)return send(res,503,{error:"Reference not yet tracked"});
 const v=await status(ref),d=v.data;
 if(!v.ok||d.reference!==ref||d.external_reference!==o.id||Number(d.amount)!==Number(o.total_kes))return send(res,503,{error:"Verification pending"});
 if(d.status==="SUCCESS"&&d.success===true&&c.MPESA_Reference&&d.provider_reference===c.MPESA_Reference&&Number(c.Amount)===Number(o.total_kes)&&Number(c.channel_id)===Number(e.PAYHERO_CHANNEL_ID)){
 await db("orders?id=eq."+o.id+"&mpesa_merchant_request_id=eq."+encodeURIComponent(ref)+"&mpesa_status=in.(initiated,verification_pending)",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"paid",mpesa_status:"paid",mpesa_receipt_number:d.provider_reference,mpesa_result_desc:"PayHero verified",payment_verified_at:new Date().toISOString()})});
-}else if(d.status==="FAILED"&&c.status===false){
+}else if(d.status==="FAILED"&&req.body?.status===false){
 await db("orders?id=eq."+o.id+"&mpesa_merchant_request_id=eq."+encodeURIComponent(ref)+"&mpesa_status=in.(initiated,verification_pending)",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({mpesa_status:"failed",mpesa_result_desc:"PayHero reports failed"})});
 }else return send(res,503,{error:"Verification pending"});
 return send(res,200,{ok:true});
 }
 const jwt=(req.headers.authorization||"").replace(/^Bearer /,"");const a=await fetch(base+"/auth/v1/user",{headers:{apikey:pub,Authorization:"Bearer "+jwt}});const u=await a.json();if(!a.ok||!u.id)return send(res,401,{error:"Sign in again."});
 const id=String(req.body?.orderId||"");if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"Invalid order"});
-const [o]=await db("orders?id=eq."+id+"&user_id=eq."+u.id+"&select=id,total_kes,status,requires_manual_quote,mpesa_status,mpesa_merchant_request_id");
+const [o]=await db("orders?id=eq."+id+"&user_id=eq."+u.id+"&select=id,total_kes,status,requires_manual_quote,mpesa_status,mpesa_merchant_request_id,mpesa_checkout_request_id");
 if(!o||!["approved","payment_pending","waiting_for_payment"].includes(o.status)||o.requires_manual_quote||!Number.isSafeInteger(Number(o.total_kes))||Number(o.total_kes)<1)return send(res,403,{error:"Order not eligible"});
 if(o.mpesa_status==="paid")return send(res,409,{error:"Already paid."});
 if(req.body?.checkOnly){
+if(!String(o.mpesa_checkout_request_id||"").startsWith("ws_CO_"))return send(res,409,{error:"Previous payment needs manual verification. Do not pay again."});
 if(!o.mpesa_merchant_request_id)return send(res,409,{error:"Previous payment requires manual verification."});
 const v=await status(o.mpesa_merchant_request_id),d=v.data;if(!v.ok||d.reference!==o.mpesa_merchant_request_id||d.external_reference!==o.id||Number(d.amount)!==Number(o.total_kes))return send(res,409,{error:"Verification pending. Do not pay again."});
 if(d.status==="SUCCESS"&&d.success===true&&d.provider_reference){
@@ -46,5 +47,5 @@ const p=await fetch("https://backend.payhero.co.ke/api/v2/payments",{method:"POS
 if(!p.ok||d.success!==true||!d.reference){if(p.status>=400&&p.status<500){await db("orders?id=eq."+id+"&mpesa_status=eq.initiated",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({mpesa_status:"failed",mpesa_result_desc:String(d.error_message||"PayHero rejected request").slice(0,200)})});return send(res,400,{error:String(d.error_message||"PayHero rejected request").slice(0,200)});}return send(res,502,{error:"PayHero response uncertain. Contact support before retrying."});}
 const saved=await db("orders?id=eq."+id+"&mpesa_status=eq.initiated",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({mpesa_status:"verification_pending",mpesa_merchant_request_id:d.reference,mpesa_checkout_request_id:d.CheckoutRequestID||null})});if(saved.length!==1)return send(res,500,{error:"Prompt may have been sent. Contact support before retrying."});
 return send(res,200,{message:"PayHero accepted the request. Check your phone. Payment remains pending."});
-}catch{return send(res,503,{error:"Payment service unavailable. Do not retry until status is checked."});}
+}catch(err){console.error("PayHero request failed",err?.message||"unknown");return send(res,503,{error:"Payment service unavailable. Do not retry until status is checked."});}
 };
