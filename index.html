@@ -453,14 +453,12 @@ document.getElementById("orderForm").addEventListener("submit",async e=>{
  try{created=await createResponse.json()}catch(_){created={error:"Order service returned an invalid response."}}
  if(!createResponse.ok||!created.id){note.textContent="Could not save your order: "+(created.error||"Please try again.");return}
  window.novatrixLastOrderId=created.id;cartItems.splice(0,cartItems.length);renderCart();
-if(created.requires_manual_quote){note.textContent="Order "+created.order_number+" requires a confirmed quote before payment. Open My Orders for updates.";note.textContent="PENDING QUOTE — no payment requested.";await loadMyOrders();return;}
+if(created.requires_manual_quote){note.textContent="Order "+created.order_number+" submitted. Pending quote; no payment requested. Open My Orders for updates.";await loadMyOrders();return;}
 note.textContent="Order "+created.order_number+" confirmed. Total: KSh "+Number(created.total_kes).toLocaleString("en-KE")+".";
 await loadMyOrders();return;
-note.textContent="Requesting M-Pesa STK Push…";
-note.textContent="Order submitted. Online payments are disabled.";
 
 
-}catch(err){note.textContent="Unable to complete this step: "+(err.message||"Please try again.");note.textContent="If an order was saved, check My Orders before retrying.";}finally{submitButton.disabled=false;}
+}catch(err){note.textContent="Unable to complete this step: "+(err.message||"Please try again.")+". If an order was saved, check My Orders before retrying.";}finally{submitButton.disabled=false;}
  });
 
 function hostingRenewalSummary(o){
