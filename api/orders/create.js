@@ -77,6 +77,7 @@ module.exports = async function handler(req, res) {
     if (!/^[A-Z]{2,10}$/.test(country) || !name || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !phone || phone.length > 32) {
       return send(res,400,{error:"Please check your country, name, email and phone number."});
     }
+    if (email !== String(user.email || "").toLowerCase()) return send(res,400,{error:"Use the email address of your signed-in account."});
     if (body.refund_policy_accepted !== true) return send(res,400,{error:"Please accept the Refund & Cancellation Policy before placing the order."});
     if (!Array.isArray(body.order_items) || body.order_items.length < 1 || body.order_items.length > 40) return send(res,400,{error:"Your cart must contain between 1 and 40 items."});
     const items = body.order_items.map(normalizeItem);
