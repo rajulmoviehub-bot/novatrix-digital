@@ -3,8 +3,14 @@ const normalizePhone=value=>{const raw=String(value||"").replace(/[\s+()-]/g,"")
 async function token(env){
   const auth=Buffer.from(env.KIPAY_CONSUMER_KEY+":"+env.KIPAY_CONSUMER_SECRET).toString("base64");
   const r=await fetch("https://api.kipay.co.ke/oauth/v1/generate?grant_type=client_credentials",{headers:{Authorization:"Basic "+auth,Accept:"application/json"}});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok||!d.access_token){const code=String(d.errorCode||d.error_code||"").slice(0,40),message=String(d.errorMessage||d.error_description||d.message||"").replace(/[\\r\\n]/g," ").slice(0,100);throw new Error("KiPay OAuth HTTP "+r.status+(code?" code "+code:"")+(message?" "+message:""));}
+  const raw=await r.text().catch(()=>"");
+  let d={};try{d=raw?JSON.parse(raw):{};}catch{}
+  if(!r.ok||!d.access_token){
+    const code=String(d.errorCode||d.error_code||"").slice(0,40);
+    const message=String(d.errorMessage||d.error_description||d.message||"").replace(/[\\r\\n]/g," ").slice(0,100);
+    const err=new Error("KiPay OAuth HTTP "+r.status+(code?" code "+code:"")+(message?" "+message:""));
+    err.status=r.status;err.providerCode=code;err.providerMessage=message;throw err;
+  }
   return d.access_token;
 }
 async function handleKipay(req,res){
@@ -41,9 +47,19 @@ async function handleKipay(req,res){
       data=await request.json().catch(()=>({}));
     }catch(err){
       const safeReason=String(err&&err.message||"Network request failed").replace(/[\\r\\n]/g," ").slice(0,140);
-      console.error("KiPay initiation transport failure",{stage,name:err&&err.name||"Error",reason:safeReason});
-      await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify({mpesa_status:"verification_pending",mpesa_result_desc:("KiPay "+stage+" failed: "+safeReason+"; check KiPay Transactions before retrying").slice(0,240)})});
-      return kipayReply(res,502,{error:stage==="oauth"?"KiPay authentication connection failed. Check the Live API credentials and Live environment in KiPay. Do not retry this order until its transaction status is checked.":"Connection to KiPay was interrupted while sending STK. Check KiPay Live Transactions before retrying; the order remains pending verification."});
+      const oauthDenied=stage==="oauth"&&Number(err&&err.status)>=400&&Number(err&&err.status)<500;
+      console.error("KiPay initiation failure",{stage,name:err&&err.name||"Error",httpStatus:Number(err&&err.status)||null,providerCode:err&&err.providerCode||null,providerMessage:err&&err.providerMessage||null,reason:safeReason});
+      const patch=oauthDenied
+        ?{mpesa_status:"failed",payment_reference:null,mpesa_phone:null,mpesa_result_desc:("KiPay OAuth denied HTTP "+err.status+(err.providerCode?" "+err.providerCode:"")+"; no STK request was sent. Check Live credential environment and account approval.").slice(0,240)}
+        :{mpesa_status:"verification_pending",mpesa_result_desc:("KiPay "+stage+" failed: "+safeReason+"; check KiPay Transactions before retrying").slice(0,240)};
+      await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify(patch)});
+      if(oauthDenied){
+        const msg=Number(err.status)===403
+          ?"KiPay denied Live API access (HTTP 403). No STK was sent. KiPay must confirm that the Aeromophic Works account is approved and active for Live collections, and that these are Live credentials."
+          :"KiPay rejected the OAuth credentials (HTTP "+err.status+"). No STK was sent. Check that the Consumer Key and Secret belong to Live credentials.";
+        return kipayReply(res,502,{error:msg,payment_status:"failed",safe_to_retry_after_fix:true});
+      }
+      return kipayReply(res,502,{error:stage==="oauth"?"Could not connect to KiPay authentication. No STK confirmation was received; check KiPay Transactions before retrying.":"Connection to KiPay was interrupted while sending STK. Check KiPay Live Transactions before retrying; the order remains pending verification."});
     }
     const checkout=String(data.CheckoutRequestID||"");
     if(!request.ok||String(data.ResponseCode)!=="0"||!checkout){
