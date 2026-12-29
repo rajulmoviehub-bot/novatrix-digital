@@ -1,5 +1,5 @@
 const reply=(r,s,b)=>r.status(s).json(b);
-const normalizePhone=value=>{const raw=String(value||"").replace(/[\\s+()-]/g,"");return raw.startsWith("0")?"254"+raw.slice(1):raw;};
+const normalizePhone=value=>{const raw=String(value||"").replace(/[\s+()-]/g,"");return raw.startsWith("0")?"254"+raw.slice(1):raw;};
 async function token(env){
   const auth=Buffer.from(env.KIPAY_CONSUMER_KEY+":"+env.KIPAY_CONSUMER_SECRET).toString("base64");
   const r=await fetch("https://api.kipay.co.ke/oauth/v1/generate?grant_type=client_credentials",{headers:{Authorization:"Basic "+auth,Accept:"application/json"}});
@@ -10,7 +10,7 @@ async function token(env){
 module.exports=async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="POST"){res.setHeader("Allow","POST");return reply(res,405,{error:"POST required"});}
-  const e=process.env,base=(e.SUPABASE_URL||"").replace(/\\/$/,""),pub=e.SUPABASE_PUBLISHABLE_KEY||e.SUPABASE_ANON_KEY,key=e.SUPABASE_SECRET_KEY||e.SUPABASE_SERVICE_ROLE_KEY;
+  const e=process.env,base=(e.SUPABASE_URL||"").replace(/\/$/,""),pub=e.SUPABASE_PUBLISHABLE_KEY||e.SUPABASE_ANON_KEY,key=e.SUPABASE_SECRET_KEY||e.SUPABASE_SERVICE_ROLE_KEY;
   const required=["KIPAY_BUSINESS_SHORT_CODE","KIPAY_ACCOUNT_REFERENCE","KIPAY_CONSUMER_KEY","KIPAY_CONSUMER_SECRET","KIPAY_CALLBACK_URL"];
   if(!base||!pub||!key||required.some(k=>!e[k]))return reply(res,503,{error:"KiPay or secure order configuration is incomplete. Check production environment variables."});
   const expected="https://novatrix-digital-seven.vercel.app/api/payments/kipay/callback";
@@ -21,7 +21,7 @@ module.exports=async(req,res)=>{
     const auth=await fetch(base+"/auth/v1/user",{headers:{apikey:pub,Authorization:"Bearer "+jwt}});
     const user=await auth.json().catch(()=>({}));if(!auth.ok||!user.id)return reply(res,401,{error:"Sign in again"});
     const body=req.body||{},id=String(body.order_id||""),phone=normalizePhone(body.phone);
-    if(!/^[0-9a-f-]{36}$/i.test(id)||!/^254[17]\\d{8}$/.test(phone))return reply(res,400,{error:"Valid order ID and Kenyan M-Pesa phone required"});
+    if(!/^[0-9a-f-]{36}$/i.test(id)||!/^254[17]\d{8}$/.test(phone))return reply(res,400,{error:"Valid order ID and Kenyan M-Pesa phone required"});
     const q=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&select=id,order_number,total_kes,status,requires_manual_quote,payment_reference",{headers:h});
     const rows=await q.json().catch(()=>[]);if(!q.ok||!Array.isArray(rows)||!rows.length)return reply(res,404,{error:"Order not found"});
     const o=rows[0];if(o.requires_manual_quote||o.status!=="payment_pending"||o.payment_reference)return reply(res,409,{error:"Order is not eligible for payment"});

@@ -8,7 +8,7 @@ async function getToken(e){
 module.exports=async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="POST"){res.setHeader("Allow","POST");return out(res,405,{error:"POST required"});}
-  const e=process.env,base=(e.SUPABASE_URL||"").replace(/\\/$/,""),key=e.SUPABASE_SECRET_KEY||e.SUPABASE_SERVICE_ROLE_KEY;
+  const e=process.env,base=(e.SUPABASE_URL||"").replace(/\/$/,""),key=e.SUPABASE_SECRET_KEY||e.SUPABASE_SERVICE_ROLE_KEY;
   if(!base||!key||!e.KIPAY_CONSUMER_KEY||!e.KIPAY_CONSUMER_SECRET||!e.KIPAY_BUSINESS_SHORT_CODE)return out(res,503,{error:"Callback verification configuration incomplete"});
   const cb=req.body?.Body?.stkCallback,checkout=String(cb?.CheckoutRequestID||"");
   if(!cb||!checkout)return out(res,400,{error:"Invalid KiPay callback"});
