@@ -390,6 +390,20 @@ let currentCurrency="KES",currencyRates={KES:1};const symbols={KES:"KSh",USD:"$"
 function money(kes){return (symbols[currentCurrency]||currentCurrency+" ")+new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(kes*(currencyRates[currentCurrency]||1))}
 function updateOrderTotal(){renderCart()}
 packageChoice.addEventListener("change",updateOrderTotal);hostingChoice.addEventListener("change",updateOrderTotal);addonChoices.forEach(x=>x.addEventListener("change",updateOrderTotal));renderCart();
+const originalCurrencyText=new WeakMap();
+function refreshVisibleCurrencyPrices(){
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  const parent=node.parentElement;
+  if(!parent||parent.closest("script,style,noscript"))continue;
+  if(!originalCurrencyText.has(node))originalCurrencyText.set(node,node.nodeValue);
+  const original=originalCurrencyText.get(node);
+  if(/KSh\s*[\d,]+/.test(original)){
+   node.nodeValue=original.replace(/KSh\s*([\d,]+)/g,(_,n)=>money(Number(n.replace(/,/g,""))));
+  }
+ }
+}
 async function setCurrency(code){
  const status=document.getElementById("currencyStatus");
  currentCurrency=code;
@@ -401,16 +415,13 @@ async function setCurrency(code){
    if(data.result!=="success"||!data.rates[code])throw Error("Rate unavailable");
    currencyRates[code]=data.rates[code];
   }
-  if(status)status.textContent="Display currency: "+code+". Indicative conversion only; tap Pay now for eligible Kenyan M-Pesa orders or use My Orders for manual payment.";
+  if(status)status.textContent="Display currency: "+code+". Prices are indicative conversions from KES; Kenyan M-Pesa payments are charged in KES at the confirmed order amount.";
  }catch(e){
   currentCurrency="KES";
   if(status)status.textContent="Currency rates unavailable. Showing KSh (KES).";
  }
+ refreshVisibleCurrencyPrices();
  updateOrderTotal();
- document.querySelectorAll(".price").forEach(el=>{
-  if(!el.dataset.originalPrice)el.dataset.originalPrice=el.innerHTML;
-  el.innerHTML=el.dataset.originalPrice.replace(/KSh\s*([\d,]+)/g,(_,n)=>money(Number(n.replace(/,/g,""))));
- });
 }
 function detectedCurrency(){const locale=Intl.DateTimeFormat().resolvedOptions().locale||"en-KE";const region=(locale.match(/-([A-Z]{2})(?:-|$)/)||[])[1];return ({KE:"KES",US:"USD",GB:"GBP",DE:"EUR",FR:"EUR",ES:"EUR",IT:"EUR",NL:"EUR",IE:"EUR",UG:"UGX",TZ:"TZS"})[region]||"KES"}
 // The live checkout is review-only; the selected country controls the display currency.
