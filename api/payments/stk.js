@@ -54,7 +54,7 @@ async function handleKipay(req,res){
   }catch(err){console.error("KiPay STK error",err.message);return kipayReply(res,502,{error:"Payment service temporarily unavailable. Check My Orders before retrying."});}
 };
 
-const reply=(r,s,b)=>r.status(s).json(b);
+const payheroReply=(r,s,b)=>r.status(s).json(b);
 async function handlePayhero(req,res){
 res.setHeader("Cache-Control","no-store");
 if(req.method!=="POST")return payheroReply(res,405,{error:"POST required"});
