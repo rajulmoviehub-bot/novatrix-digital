@@ -1,23 +1,33 @@
-const reply=(r,s,b)=>r.status(s).json(b);
+const API="https://api.kipay.co.ke";
+const send=(res,status,data)=>res.status(status).json(data);
+const normalize=v=>{const d=String(v||"").replace(/[\s+()-]/g,"");return /^0[17]\d{8}$/.test(d)?"254"+d.slice(1):/^[17]\d{8}$/.test(d)?"254"+d:/^254[17]\d{8}$/.test(d)?d:"";};
+const stamp=()=>new Date().toLocaleString("sv-SE",{timeZone:"Africa/Nairobi",hour12:false}).replace(/[- :]/g,"");
+async function token(){const auth=Buffer.from(process.env.KIPAY_CONSUMER_KEY+":"+process.env.KIPAY_CONSUMER_SECRET).toString("base64");const r=await fetch(API+"/oauth/v1/generate?grant_type=client_credentials",{headers:{Authorization:"Basic "+auth}});const j=await r.json();if(!r.ok||!j.access_token)throw Error("KiPay authentication failed");return j.access_token;}
 module.exports=async(req,res)=>{
 res.setHeader("Cache-Control","no-store");
-if(req.method!=="POST")return reply(res,405,{error:"POST required"});
-const env=process.env, base=(env.SUPABASE_URL||"").replace(/\/$/,""), pub=env.SUPABASE_PUBLISHABLE_KEY||env.SUPABASE_ANON_KEY, key=env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY;
-if(!base||!pub||!key||!env.PAYHERO_BASIC_TOKEN||!env.PAYHERO_CHANNEL_ID)return reply(res,503,{error:"Payment configuration incomplete"});
-const jwt=(req.headers.authorization||"").replace(/^Bearer /,"");if(!jwt)return reply(res,401,{error:"Sign in required"});
-const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
+if(req.method!=="POST")return send(res,405,{error:"POST required"});
+const e=process.env,base=(e.SUPABASE_URL||"").replace(/\/$/,""),pub=e.SUPABASE_PUBLISHABLE_KEY||e.SUPABASE_ANON_KEY,key=e.SUPABASE_SECRET_KEY||e.SUPABASE_SERVICE_ROLE_KEY;
+if(e.KIPAY_ENABLED!=="true"||!base||!pub||!key||!e.KIPAY_CONSUMER_KEY||!e.KIPAY_CONSUMER_SECRET||!e.KIPAY_TILL_NUMBER||!e.KIPAY_CALLBACK_URL)return send(res,503,{error:"KiPay is not enabled or payment configuration is incomplete."});
+const jwt=(req.headers.authorization||"").replace(/^Bearer /,"");if(!jwt)return send(res,401,{error:"Sign in required"});
+const h={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
+let orderId=null,ref=null,providerCalled=false;
+const db=async(path,method="GET",body)=>{const r=await fetch(base+"/rest/v1/"+path,{method,headers:{...h,Prefer:"return=representation"},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error("Database request failed");return j;};
 try{
-const a=await fetch(base+"/auth/v1/user",{headers:{apikey:pub,Authorization:"Bearer "+jwt}});const user=await a.json();if(!a.ok||!user.id)return reply(res,401,{error:"Sign in again"});
-const b=req.body||{}, id=String(b.order_id||b.orderId||""), raw=String(b.phone||b.phone_number||"").replace(/[\s+()-]/g,"");const phone=raw.startsWith("0")?"254"+raw.slice(1):raw;
-if(!/^[0-9a-f-]{36}$/i.test(id)||!/^254[17]\d{8}$/.test(phone))return reply(res,400,{error:"Valid order ID and Kenyan M-Pesa phone required"});
-const q=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&select=id,order_number,total_kes,status,requires_manual_quote,payment_reference",{headers});const rows=await q.json();if(!q.ok||!Array.isArray(rows)||!rows.length)return reply(res,404,{error:"Order not found"});const o=rows[0];if(o.requires_manual_quote||o.status!=="payment_pending"||o.payment_reference)return reply(res,409,{error:"Order is not eligible for payment"});const amount=Number(o.total_kes);if(!Number.isInteger(amount)||amount<1)return reply(res,400,{error:"Invalid order amount"});
-const ref="NOVA-"+crypto.randomUUID();
-const lock=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&status=eq.payment_pending&payment_reference=is.null",{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({payment_reference:ref,mpesa_status:"initiated",mpesa_phone:phone})});const locked=await lock.json();if(!lock.ok||!Array.isArray(locked)||!locked.length)return reply(res,409,{error:"Payment already initiated or order changed"});
-const cb="https://novatrix-digital-seven.vercel.app/api/payments/callback";
-const p=await fetch("https://backend.payhero.co.ke/api/v2/payments",{method:"POST",headers:{Authorization:"Basic "+env.PAYHERO_BASIC_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({amount,phone_number:"0"+phone.slice(3),channel_id:Number(env.PAYHERO_CHANNEL_ID),provider:"m-pesa",external_reference:ref,callback_url:cb})});const data=await p.json().catch(()=>({}));const providerRef=data.reference||data.transaction_reference||null;const providerMessage=String(data.error_message||data.message||data.error||"").slice(0,180);const accepted=p.ok&&data.success!==false&&!!providerRef;const definiteReject=!p.ok||data.success===false;
-const updateBody=accepted?{mpesa_status:"verification_pending",mpesa_checkout_request_id:providerRef,mpesa_result_desc:"Awaiting customer payment"}:definiteReject?{mpesa_status:"failed",payment_reference:null,mpesa_checkout_request_id:null,mpesa_phone:null,mpesa_result_desc:"PayHero rejected the payment request"}:{mpesa_status:"verification_pending",mpesa_result_desc:"Payment request outcome is being checked; do not retry yet"};
-const update=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(ref),{method:"PATCH",headers,body:JSON.stringify(updateBody)});
-if(!accepted||!update.ok){console.error("PayHero STK rejected",{http_status:p.status,error_code:data.error_code||null,error_message:providerMessage||null,db_update_ok:update.ok});return reply(res,502,{error:definiteReject?(providerMessage||"M-Pesa request was rejected. Check PayHero channel and wallet, then try again."):"Payment initiation could not be confirmed. Contact support before retrying.",reference:ref});}
-return reply(res,200,{message:"Payment request sent. Check your phone.",reference:ref,status:"pending"});
-}catch(e){console.error("Payment initiation failed",e.message);return reply(res,502,{error:"Payment service unavailable. Contact support before retrying."});}
+const a=await fetch(base+"/auth/v1/user",{headers:{apikey:pub,Authorization:"Bearer "+jwt}});const user=await a.json();if(!a.ok||!user.id)return send(res,401,{error:"Sign in again"});
+const id=String(req.body?.order_id||req.body?.orderId||""),phone=normalize(req.body?.phone||req.body?.phone_number);
+if(!/^[0-9a-f-]{36}$/i.test(id)||!phone)return send(res,400,{error:"Valid order ID and Kenyan M-Pesa phone required"});
+const rows=await db("orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&select=id,order_number,total_kes,status,requires_manual_quote,payment_reference");
+const o=rows[0];if(!o)return send(res,404,{error:"Order not found"});if(o.requires_manual_quote||o.status!=="payment_pending"||o.payment_reference)return send(res,409,{error:"Order is not eligible for payment"});
+const amount=Number(o.total_kes);if(!Number.isSafeInteger(amount)||amount<1)return send(res,400,{error:"Invalid order amount"});
+const till=String(e.KIPAY_TILL_NUMBER);if(!/^\d{5,7}$/.test(till))return send(res,503,{error:"Invalid KiPay till configuration"});
+ref="NOVA-"+crypto.randomUUID();orderId=id;
+const locked=await db("orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&status=eq.payment_pending&payment_reference=is.null","PATCH",{payment_reference:ref,mpesa_status:"initiated",mpesa_phone:phone});
+if(!locked.length)return send(res,409,{error:"Payment already initiated or order changed"});
+const access=await token();const ts=stamp();
+providerCalled=true;
+const r=await fetch(API+"/mpesa/stkpush/v1/processrequest",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({BusinessShortCode:till,Password:"",Timestamp:ts,TransactionType:"CustomerBuyGoodsOnline",Amount:amount,PartyA:phone,PartyB:till,PhoneNumber:phone,CallBackURL:e.KIPAY_CALLBACK_URL,AccountReference:String(o.order_number||ref).slice(0,12),TransactionDesc:"NOVATRIX order payment"})});
+const j=await r.json();if(!r.ok||String(j.ResponseCode)!=="0"||!j.CheckoutRequestID){await db("orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(ref),"PATCH",{mpesa_status:"verification_pending",mpesa_result_desc:"Provider response requires reconciliation before retry."});return send(res,502,{error:"KiPay request not confirmed. Contact support before retrying."});}
+await db("orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(ref),"PATCH",{mpesa_status:"verification_pending",mpesa_checkout_request_id:String(j.CheckoutRequestID),mpesa_merchant_request_id:j.MerchantRequestID||null,mpesa_result_desc:"STK sent; awaiting verified payment."});
+return send(res,200,{message:"STK Push sent. Check your phone.",reference:ref,status:"pending"});
+}catch(err){console.error("KiPay initiation error",err.message);if(orderId&&ref&&!providerCalled){try{await db("orders?id=eq."+encodeURIComponent(orderId)+"&payment_reference=eq."+encodeURIComponent(ref),"PATCH",{mpesa_status:"failed",payment_reference:null,mpesa_phone:null,mpesa_result_desc:"Payment could not start."});}catch(_){}}return send(res,502,{error:"Payment initiation unavailable. Contact support before retrying."});}
 };
