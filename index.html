@@ -457,7 +457,7 @@ if(created.requires_manual_quote){note.textContent="Order "+created.order_number
 note.textContent="Order "+created.order_number+" confirmed. Total: KSh "+Number(created.total_kes).toLocaleString("en-KE")+".";
 const method=document.getElementById("directMethod").value;
 if(method==="M-Pesa" && country==="KE" && (/^\+?254[17]\d{8}$/.test(contactPhone.replace(/[\s()-]/g,"")) || /^0[17]\d{8}$/.test(contactPhone.replace(/[\s()-]/g,"")))){
- const stk=await fetch("/api/payments/kipay/stk",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:created.id,phone:contactPhone})});
+ const stk=await fetch("/api/payments/stk",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({order_id:created.id,phone:contactPhone})});
  const result=await stk.json().catch(()=>({}));
  note.textContent=stk.ok?"Order "+created.order_number+": STK sent. Check your phone and enter M-Pesa PIN. Payment remains pending until verified.":"Order "+created.order_number+" saved. STK not confirmed: "+(result.error||"Contact support before retrying.")+".";
 }
