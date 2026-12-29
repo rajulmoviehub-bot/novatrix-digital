@@ -29,9 +29,10 @@ async function handleKipay(req,res){
     const reference="NOVA-"+crypto.randomUUID();
     const lock=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&status=eq.payment_pending&payment_reference=is.null",{method:"PATCH",headers:{...h,Prefer:"return=representation"},body:JSON.stringify({payment_reference:reference,mpesa_status:"initiated",mpesa_phone:phone,mpesa_result_desc:"KiPay request is being initiated"})});
     const locked=await lock.json().catch(()=>[]);if(!lock.ok||!Array.isArray(locked)||!locked.length)return kipayReply(res,409,{error:"Payment already initiated or order changed"});
-    let data,request;
+    let data,request,stage="oauth";
     try{
       const access=await token(e);
+      stage="stk_push";
       request=await fetch("https://api.kipay.co.ke/mpesa/stkpush/v1/processrequest",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({
         BusinessShortCode:String(e.KIPAY_BUSINESS_SHORT_CODE),TransactionType:"CustomerPayBillOnline",Amount:amount,
         PartyA:phone,PhoneNumber:phone,PartyB:String(e.KIPAY_BUSINESS_SHORT_CODE),CallBackURL:e.KIPAY_CALLBACK_URL,
@@ -39,8 +40,10 @@ async function handleKipay(req,res){
       })});
       data=await request.json().catch(()=>({}));
     }catch(err){
-      await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify({mpesa_status:"verification_pending",mpesa_result_desc:"KiPay request outcome unknown; check before retrying"})});
-      return kipayReply(res,502,{error:"KiPay could not confirm the request. Check My Orders before retrying."});
+      const safeReason=String(err&&err.message||"Network request failed").replace(/[\\r\\n]/g," ").slice(0,140);
+      console.error("KiPay initiation transport failure",{stage,name:err&&err.name||"Error",reason:safeReason});
+      await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify({mpesa_status:"verification_pending",mpesa_result_desc:"KiPay "+stage+" connection failed; request outcome must be checked in KiPay Transactions before retrying"})});
+      return kipayReply(res,502,{error:stage==="oauth"?"KiPay authentication connection failed. Check the Live API credentials and Live environment in KiPay. Do not retry this order until its transaction status is checked.":"Connection to KiPay was interrupted while sending STK. Check KiPay Live Transactions before retrying; the order remains pending verification."});
     }
     const checkout=String(data.CheckoutRequestID||"");
     if(!request.ok||String(data.ResponseCode)!=="0"||!checkout){
