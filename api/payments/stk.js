@@ -1,3 +1,4 @@
+const crypto=require("crypto");
 const API="https://api.kipay.co.ke";
 const send=(res,status,data)=>res.status(status).json(data);
 const normalize=v=>{const d=String(v||"").replace(/[\s+()-]/g,"");return /^0[17]\d{8}$/.test(d)?"254"+d.slice(1):/^[17]\d{8}$/.test(d)?"254"+d:/^254[17]\d{8}$/.test(d)?d:"";};
