@@ -2,12 +2,14 @@ const crypto = require("node:crypto");
 const kipayReply=(r,s,b)=>r.status(s).json(b);
 const normalizePhone=value=>{const raw=String(value||"").replace(/[\s+()-]/g,"");return raw.startsWith("0")?"254"+raw.slice(1):raw;};
 async function token(env){
-  const auth=Buffer.from(env.KIPAY_CONSUMER_KEY+":"+env.KIPAY_CONSUMER_SECRET).toString("base64");
+  const key=String(env.KIPAY_CONSUMER_KEY||"").trim(), secret=String(env.KIPAY_CONSUMER_SECRET||"").trim();
+  if(!key||!secret||key.includes(":")){const err=new Error("KiPay credential format invalid");err.status=400;throw err;}
+  const auth=Buffer.from(key+":"+secret,"utf8").toString("base64");
   const r=await fetch("https://api.kipay.co.ke/oauth/v1/generate?grant_type=client_credentials",{headers:{Authorization:"Basic "+auth,Accept:"application/json"}});
   const raw=await r.text().catch(()=>"");
   let d={};try{d=raw?JSON.parse(raw):{};}catch{}
   if(!r.ok||!d.access_token){
-    const code=String(d.errorCode||d.error_code||"").slice(0,40);
+    const code=String(d.errorCode||d.error_code||"").replace(/[^a-zA-Z0-9_.-]/g,"").slice(0,40);
     const message=String(d.errorMessage||d.error_description||d.message||"").replace(/[\\r\\n]/g," ").slice(0,100);
     const err=new Error("KiPay OAuth HTTP "+r.status+(code?" code "+code:"")+(message?" "+message:""));
     err.status=r.status;err.providerCode=code;err.providerMessage=message;throw err;
@@ -49,7 +51,7 @@ async function handleKipay(req,res){
     }catch(err){
       const safeReason=String(err&&err.message||"Network request failed").replace(/[\\r\\n]/g," ").slice(0,140);
       const oauthDenied=stage==="oauth"&&Number(err&&err.status)>=400&&Number(err&&err.status)<500;
-      console.error("KiPay initiation failure",{stage,name:err&&err.name||"Error",httpStatus:Number(err&&err.status)||null,providerCode:err&&err.providerCode||null,providerMessage:err&&err.providerMessage||null,reason:safeReason});
+      console.error("KiPay initiation failure",{stage,name:err&&err.name||"Error",httpStatus:Number(err&&err.status)||null,providerCode:err&&err.providerCode||null,reason:"OAuth provider rejected authentication or account access"});
       const patch=oauthDenied
         ?{mpesa_status:"failed",payment_reference:null,mpesa_phone:null,mpesa_result_desc:("KiPay OAuth denied HTTP "+err.status+(err.providerCode?" "+err.providerCode:"")+"; no STK request was sent. Check Live credential environment and account approval.").slice(0,240)}
         :{mpesa_status:"verification_pending",mpesa_result_desc:("KiPay "+stage+" failed: "+safeReason+"; check KiPay Transactions before retrying").slice(0,240)};
