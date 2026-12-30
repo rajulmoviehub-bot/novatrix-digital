@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const kipayReply=(r,s,b)=>r.status(s).json(b);
 const normalizePhone=value=>{const raw=String(value||"").replace(/[\s+()-]/g,"");return raw.startsWith("0")?"254"+raw.slice(1):raw;};
 async function token(env){
@@ -26,7 +27,7 @@ async function handleKipay(req,res){
   try{
     const auth=await fetch(base+"/auth/v1/user",{headers:{apikey:pub,Authorization:"Bearer "+jwt}});
     const user=await auth.json().catch(()=>({}));if(!auth.ok||!user.id)return kipayReply(res,401,{error:"Sign in again"});
-    const body=req.body||{},id=String(body.order_id||""),phone=normalizePhone(body.phone);
+    const body=req.body||{},id=String(body.order_id||body.orderId||""),phone=normalizePhone(body.phone||body.phone_number);
     if(!/^[0-9a-f-]{36}$/i.test(id)||!/^254[17]\d{8}$/.test(phone))return kipayReply(res,400,{error:"Valid order ID and Kenyan M-Pesa phone required"});
     const q=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id)+"&select=id,order_number,total_kes,status,requires_manual_quote,payment_reference",{headers:h});
     const rows=await q.json().catch(()=>[]);if(!q.ok||!Array.isArray(rows)||!rows.length)return kipayReply(res,404,{error:"Order not found"});
@@ -63,11 +64,13 @@ async function handleKipay(req,res){
     }
     const checkout=String(data.CheckoutRequestID||"");
     if(!request.ok||String(data.ResponseCode)!=="0"||!checkout){
-      await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify({mpesa_status:"failed",payment_reference:null,mpesa_phone:null,mpesa_result_desc:"KiPay rejected the STK request"})});
-      const providerCode=String(data.errorCode||data.error_code||"").slice(0,40),providerMessage=String(data.errorMessage||data.ResponseDescription||data.message||"KiPay rejected the STK request").replace(/[\\r\\n]/g," ").slice(0,120);
-      await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify({mpesa_result_desc:("KiPay HTTP "+request.status+(providerCode?" code "+providerCode:"")+": "+providerMessage).slice(0,240)})});
-      console.error("KiPay STK rejected",{status:request.status,errorCode:providerCode||null,errorMessage:providerMessage});
-      return kipayReply(res,502,{error:String(data.errorMessage||data.ResponseDescription||"KiPay rejected the STK request").slice(0,180)});
+      const definite=request.status>=400&&request.status<500;
+      const patch=definite?{mpesa_status:"failed",payment_reference:null,mpesa_phone:null,mpesa_result_desc:"KiPay rejected the STK request"}:{mpesa_status:"verification_pending",mpesa_result_desc:"KiPay response uncertain; reconcile before retrying"};
+      const updated=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:h,body:JSON.stringify(patch)});
+      if(!updated.ok)return kipayReply(res,503,{error:"Payment state could not be saved. Do not retry until support checks."});
+      const providerCode=String(data.errorCode||data.error_code||"").slice(0,40);
+      console.error("KiPay STK response",{status:request.status,errorCode:providerCode||null,definite});
+      return kipayReply(res,502,{error:definite?"KiPay rejected the STK request.":"KiPay response uncertain. Check Live transactions before retrying.",payment_status:definite?"failed":"verification_pending"});
     }
     const saved=await fetch(base+"/rest/v1/orders?id=eq."+encodeURIComponent(id)+"&payment_reference=eq."+encodeURIComponent(reference),{method:"PATCH",headers:{...h,Prefer:"return=representation"},body:JSON.stringify({mpesa_checkout_request_id:checkout,mpesa_merchant_request_id:String(data.MerchantRequestID||""),mpesa_status:"verification_pending",mpesa_result_desc:"STK sent; awaiting verified result"})});
     if(!saved.ok)return kipayReply(res,503,{error:"STK was sent but order tracking could not be saved. Contact support; do not pay twice."});
@@ -99,9 +102,5 @@ return payheroReply(res,200,{message:"Payment request sent. Check your phone.",r
 }catch(e){console.error("Payment initiation failed",e.message);return payheroReply(res,502,{error:"Payment service unavailable. Contact support before retrying."});}
 };
 
-module.exports=async(req,res)=>{
-  const e=process.env;
-  const ready=!!(e.KIPAY_BUSINESS_SHORT_CODE&&e.KIPAY_ACCOUNT_REFERENCE&&e.KIPAY_CONSUMER_KEY&&e.KIPAY_CONSUMER_SECRET&&e.KIPAY_CALLBACK_URL);
-  if(ready)return handleKipay(req,res);
-  return handlePayhero(req,res);
-};
+// KiPay is the sole checkout gateway; never silently route live orders elsewhere.
+module.exports=async(req,res)=>handleKipay(req,res);
